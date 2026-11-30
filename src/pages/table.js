@@ -126,7 +126,7 @@ export async function renderTable(app, session, id) {
   };
   const tableHtml = () => `<table><thead><tr>${th('rank', '#', 'c1')}${th('name', 'Name', 'c2')}${shown.map((d) => th(`d${d}`, d, `day${d === cur ? ' cur' : ''}`)).join('')}
     ${th('zwei', '2er', 'stat sep')}${th('eins', '1er', 'stat')}${th('total', 'Pkt', 'ct')}</tr></thead><tbody>${sortedRows().map((r) => `
-    <tr class="${r.rank <= 3 ? 'top' : ''} ${isMe(session, r.name) ? 'me' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2">${esc(r.name)}</td>
+    <tr class="${r.rank <= 3 ? 'top' : ''} ${isMe(session, r.name) ? 'me' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2">${tipsOf(r.name) ? `<a class="nl" href="${spieleHref(id, r.name, 'alle')}" title="Alle getippten Spieltage von ${esc(r.name)}">${esc(r.name)}</a>` : esc(r.name)}</td>
     ${shown.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<td class="day pend${c}">${r.totalOnly ? '-' : '·'}</td>` : `<td class="day ${isSolo(v, d) ? 'solo' : isBest(v, d) ? 'best' : ''}${c}">${tipsOf(r.name) ? `<a class="dl" href="${spieleHref(id, r.name, d)}" aria-label="${esc(r.name)}, Spieltag ${d}: ${v} Punkte, Spiele anzeigen">${v}</a>` : v}</td>`; }).join('')}
     <td class="stat sep">${r.zwei ?? '–'}</td><td class="stat">${r.eins ?? '–'}</td><td class="ct">${r.total}</td></tr>`).join('')}</tbody></table>`;
 
