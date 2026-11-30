@@ -151,9 +151,9 @@ export async function renderTable(app, session, id) {
     const sel0 = () => table.filter((r) => pick.names.has(r.name));
     const day = pick.day == null || pick.day >= n ? n - 1 : pick.day;
     const longest = Math.max(...sel0().map((r) => r.name.length), 4);
-    const W = pick.w || 360, L = 22, R = Math.min(110, 20 + longest * 6), rh = 22, H = 22 + (N - 1) * rh + 18;
+    const W = pick.w || 360, L = 22, R = Math.min(110, 20 + longest * 6), rh = 22, TOP = 46, H = TOP + (N - 1) * rh + 14;
     const span = n > 1 ? (W - L - R) / (n - 1) : 40;
-    const x = (k) => (n > 1 ? L + k * span : (L + W - R) / 2), y = (r) => 22 + (r - 1) * rh;
+    const x = (k) => (n > 1 ? L + k * span : (L + W - R) / 2), y = (r) => TOP + (r - 1) * rh;
     const sel = table.filter((r) => pick.names.has(r.name)), rest = table.filter((r) => !pick.names.has(r.name));
     const path = (r) => { const i = table.indexOf(r), pts = shown.map((_d, k) => [x(k), y(ur[i][k])]);
       return pts.map(([px, py], k) => { if (!k) return `M${px},${py}`; const [qx, qy] = pts[k - 1], m = (qx + px) / 2; return `C${m},${qy} ${m},${py} ${px},${py}`; }).join(' '); };
@@ -163,7 +163,7 @@ export async function renderTable(app, session, id) {
     const ends = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(n - 1)}" cy="${y(ur[i][n - 1])}" r="4" style="fill:${col(r.name)}"/><text x="${x(n - 1) + 8}" y="${y(ur[i][n - 1]) + 4}" class="pl-nm" style="fill:${col(r.name)}">${esc(r.name)}</text>`; }).join('');
     const hp = table.map((r, i) => `<path class="pl-hp" data-i="${i}" d="${path(r)}"/>`).join('');
     const marks = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(day)}" cy="${y(ur[i][day])}" r="3.5" style="fill:${col(r.name)}"/>`; }).join('');
-    const dls = shown.map((d, k) => `<text class="pl-dl${d === cur ? ' cur' : ''}" x="${x(k)}" y="${H - 3}">${d}</text>`).join('');
+    const dls = shown.map((d, k) => `<text class="pl-dl${d === cur ? ' cur' : ''}" x="${x(k)}" y="36">${d}</text>`).join('') + `<text class="pl-cap" x="${L - 4}" y="14">Spieltag</text>`;
     const rows = table.map((r, i) => i).sort((a, b) => ur[a][day] - ur[b][day]).map((i) => { const r = table[i], dl = day ? cr[i][day - 1] - cr[i][day] : 0;
       return `<div class="pl-row ${isMe(session, r.name) ? 'me' : ''}"><span class="pl-rk">${cr[i][day]}</span><span>${esc(r.name)}</span><em class="${dl > 0 ? 'up' : dl < 0 ? 'dn' : ''}">${dl > 0 ? `▲ ${dl}` : dl < 0 ? `▼ ${-dl}` : '–'}</em></div>`; }).join('');
     const allOn = table.every((r) => pick.names.has(r.name));
