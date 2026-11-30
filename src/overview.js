@@ -43,7 +43,7 @@ export async function computeSummary(meta, { canWrite = false } = {}) {
 
 /**
  * Ergänzt je Spieler den besten Spieltag (`bp` Punkte, `bd` Spieltag; bei mehreren gleichen der erste)
- * und die Zahl der Tageshöchstwerte (`dm`: Spieltage, an denen er die meisten Punkte aller hatte; Gleichstand zählt für alle, 0 Punkte nie).
+ * die Punkte aller Spieltage (`pd`) und die Zahl der Tageshöchstwerte (`dm`: Spieltage, an denen er die meisten Punkte aller hatte; Gleichstand zählt für alle, 0 Punkte nie).
  * Ohne Tagesdaten (Chronik nur mit Summe) überall 0.
  */
 export const withBestDay = (rows) => {
@@ -51,13 +51,14 @@ export const withBestDay = (rows) => {
   for (const r of rows) if (!r.totalOnly) for (const [d, v] of Object.entries(r.perDay ?? {})) dayMax[d] = Math.max(dayMax[d] ?? 0, v);
   return rows.map((r) => {
     let bp = 0, bd = 0, dm = 0;
-    if (!r.totalOnly) for (const [d, v] of Object.entries(r.perDay ?? {})) { if (v > bp) { bp = v; bd = Number(d); } if (v > 0 && v === dayMax[d]) dm++; }
-    return { ...r, bp, bd, dm };
+    const pd = {}; // alle Spieltage mit Punkten (Spieltag -> Punkte)
+    if (!r.totalOnly) for (const [d, v] of Object.entries(r.perDay ?? {})) { if (v > 0) pd[d] = v; if (v > bp) { bp = v; bd = Number(d); } if (v > 0 && v === dayMax[d]) dm++; }
+    return { ...r, bp, bd, dm, pd };
   });
 };
 
 /** Fehlen in einer gespeicherten Tabelle die Bestwerte je Spieltag (ältere Version), muss sie neu berechnet werden. */
-export const summaryStale = (summary) => !summary || summary.some((x) => x.bp == null || x.dm == null);
+export const summaryStale = (summary) => !summary || summary.some((x) => x.pd == null || x.dm == null);
 
 /**
  * Berechnet und speichert die Tabellen aller abgeschlossenen Halbserien, die noch keine haben (einmalige Nachberechnung).
