@@ -167,7 +167,7 @@ export async function renderTable(app, session, id) {
     const rows = table.map((r, i) => i).sort((a, b) => ur[a][day] - ur[b][day]).map((i) => { const r = table[i], dl = day ? cr[i][day - 1] - cr[i][day] : 0;
       return `<div class="pl-row ${isMe(session, r.name) ? 'me' : ''}"><span class="pl-rk">${cr[i][day]}</span><span>${esc(r.name)}</span><em class="${dl > 0 ? 'up' : dl < 0 ? 'dn' : ''}">${dl > 0 ? `▲ ${dl}` : dl < 0 ? `▼ ${-dl}` : '–'}</em></div>`; }).join('');
     const allOn = table.every((r) => pick.names.has(r.name));
-    return `<div class="pl-chips gut" role="group" aria-label="Mitspieler wählen"><button type="button" class="pl-chip pl-all" style="--c:var(--ink)" data-all="1" aria-pressed="${allOn}" title="Alle Mitspieler anzeigen bzw. zurück zur Standardauswahl"><i></i>Alle</button>${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${esc(r.name)}</button>`).join('')}</div>
+    return `<div class="pl-bar"><button type="button" class="pl-arr l" data-dir="-1" aria-label="Chips nach links" hidden>‹</button><div class="pl-chips gut" role="group" aria-label="Mitspieler wählen"><button type="button" class="pl-chip pl-all" style="--c:var(--ink)" data-all="1" aria-pressed="${allOn}" title="Alle Mitspieler anzeigen bzw. zurück zur Standardauswahl"><i></i>Alle</button>${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${esc(r.name)}</button>`).join('')}</div><button type="button" class="pl-arr r" data-dir="1" aria-label="Chips nach rechts" hidden>›</button></div>
       <div class="pl-chart"><svg viewBox="0 0 ${W} ${H}" data-span="${span}" role="img" aria-label="Platzierungsverlauf je Spieltag">${hits}${ticks}${lines}${ends}${marks}${dls}${hp}</svg><div class="pl-tip" hidden></div></div>
       <section class="pl-day"><h3>Spieltag ${shown[day]}${shown[day] === cur ? ' (läuft, vorläufig)' : ''} · Rangliste</h3><div class="pl-grid">${rows}</div></section>
       <div class="gut hint"><span>Oben = Platz 1, Platz nach den bis dahin gesammelten Punkten</span><span>Mitspieler per Chip wählen · Spieltag antippen für dessen Rangliste</span></div>`;
@@ -246,15 +246,24 @@ export async function renderTable(app, session, id) {
   });
   $('#platzierung').addEventListener('mouseleave', (e) => { const tip = e.currentTarget.querySelector('.pl-tip'); if (tip) tip.hidden = true; });
   // Diagramm in echter Pixelbreite zeichnen, damit die Schrift überall gleich groß bleibt
+  // Pfeile an der Chipleiste: nur dort sichtbar, wo es in der Richtung noch weitergeht
+  const updArrows = () => {
+    const sec = $('#platzierung'), c = sec?.querySelector('.pl-chips'); if (!c) return;
+    sec.querySelector('.pl-arr.l').hidden = c.scrollLeft < 4;
+    sec.querySelector('.pl-arr.r').hidden = c.scrollLeft + c.clientWidth >= c.scrollWidth - 4;
+  };
+  $('#platzierung').addEventListener('scroll', updArrows, true);
   const fitPl = () => {
     const sec = $('#platzierung'); if (!sec || sec.hidden) return;
     const w = Math.round(sec.querySelector('.pl-chart')?.clientWidth || sec.clientWidth);
     if (w && Math.abs(w - pick.w) > 2) { pick.w = w; sec.innerHTML = plHtml(); }
+    updArrows();
   };
   resizeFn = fitPl; window.addEventListener('resize', fitPl);
   fitPl();
   $('#platzierung').addEventListener('click', (e) => {
-    const c = e.target.closest('.pl-chip'), h = e.target.closest('.pl-hit');
+    const c = e.target.closest('.pl-chip'), h = e.target.closest('.pl-hit'), arr = e.target.closest('.pl-arr');
+    if (arr) { const ch = e.currentTarget.querySelector('.pl-chips'); ch.scrollBy({ left: Number(arr.dataset.dir) * ch.clientWidth * 0.7, behavior: 'smooth' }); return; }
     if (c?.dataset.all) {
       if (table.every((r) => pick.names.has(r.name))) pick.names = new Set([table[0].name, ...table.filter((r) => isMe(session, r.name)).map((r) => r.name)]);
       else pick.names = new Set(table.map((r) => r.name));
@@ -265,6 +274,7 @@ export async function renderTable(app, session, id) {
     const sec = e.currentTarget, left = sec.querySelector('.pl-chips')?.scrollLeft ?? 0;
     sec.innerHTML = plHtml();
     const chips = sec.querySelector('.pl-chips'); if (chips) chips.scrollLeft = left;
+    updArrows();
   });
   const wrap = app.querySelector('.wrap');
   if (wrap && !firstDraw) wrap.scrollLeft = prev.left;

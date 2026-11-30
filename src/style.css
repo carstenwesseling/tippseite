@@ -88,6 +88,7 @@ th[data-dir="1"]::after { content: " ▲"; } th[data-dir="-1"]::after { content:
 .rank { font: 700 26px/1 var(--display); text-align: center; color: var(--muted); }
 .nm { display: block; font-weight: 600; font-size: 16px; }
 /* Ansicht Platzierung: Kurvendiagramm über alle gezeigten Spieltage, Mitspieler per Chip wählbar, Tippen auf einen Spieltag zeigt dessen Rangliste */
+.pl-bar { position: relative; }
 .pl-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; padding-block: 2px; }
 .pl-chip { flex: none; border-radius: 99px; padding: 4px 11px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
 .pl-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
@@ -401,3 +402,8 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--ink); }
 .pl-hp { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; pointer-events: stroke; }
 .pl-tip { position: absolute; z-index: 5; pointer-events: none; white-space: nowrap; font: 600 12px var(--text); padding: 3px 8px; border-radius: 5px; background: var(--ink); color: var(--surface); box-shadow: 0 2px 6px #0003; }
 .pl-cap { font: 700 11px var(--display); letter-spacing: .08em; text-transform: uppercase; fill: var(--ink); }
+.pl-arr { position: absolute; top: 0; bottom: 10px; z-index: 2; width: 30px; padding: 0; border: 0; border-radius: 0; font: 700 22px/1 var(--text); color: var(--ink); cursor: pointer; }
+.pl-arr[hidden] { display: none; }
+.pl-arr.l { left: 0; background: linear-gradient(to right, var(--bg) 55%, transparent); text-align: left; padding-left: max(8px, env(safe-area-inset-left, 0px)); }
+.pl-arr.r { right: 0; background: linear-gradient(to left, var(--bg) 55%, transparent); text-align: right; padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+.pl-arr:hover { color: var(--pitch); }
