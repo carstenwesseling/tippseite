@@ -72,6 +72,7 @@ export async function renderTable(app, session, id) {
   };
   if (round.kind !== 'chronik') await load(false);
 
+  let scrollToEnd = true; // beim Öffnen ganz nach rechts scrollen, damit der letzte Spieltag und die Summen sichtbar sind
   const sort = { key: 'rank', dir: 'asc' }; // bleibt bei automatischer Aktualisierung erhalten
   const draw = () => {
   const { source, spieltage, results, matches } = resolveResults(round, api?.matches, { live: true });
@@ -81,6 +82,8 @@ export async function renderTable(app, session, id) {
 
   const played = new Set(round.kind === 'chronik'
     ? round.players.flatMap((p) => Object.keys(p.perDay ?? {}).map(Number)) : results.map((r) => r.spieltag));
+  // Nur gespielte Spieltage und den laufenden anzeigen; noch ausstehende werden ausgeblendet (mindestens ein Spieltag bleibt sichtbar).
+  const shown = (() => { const v = spieltage.filter((d) => played.has(d) || d === cur); return v.length ? v : spieltage.slice(0, 1); })();
   const lastPlayed = played.size ? Math.max(...played) : null;
   const dayMax = Object.fromEntries(spieltage.map((d) => [d, played.has(d) ? Math.max(0, ...table.map((r) => r.perDay[d] ?? 0)) : -1]));
   const max = Math.max(1, ...Object.values(dayMax));
@@ -119,16 +122,16 @@ export async function renderTable(app, session, id) {
     const on = sort.key === key;
     return `<th class="${cls}" data-sort="${key}" aria-sort="${on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sortb" data-sort="${key}">${label}<span class="arr" aria-hidden="true">${on ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span></button></th>`;
   };
-  const tableHtml = () => `<table><thead><tr>${th('rank', '#', 'c1')}${th('name', 'Name', 'c2')}${spieltage.map((d) => th(`d${d}`, d, `day${d === cur ? ' cur' : ''}`)).join('')}
+  const tableHtml = () => `<table><thead><tr>${th('rank', '#', 'c1')}${th('name', 'Name', 'c2')}${shown.map((d) => th(`d${d}`, d, `day${d === cur ? ' cur' : ''}`)).join('')}
     ${th('zwei', '2er', 'stat sep')}${th('eins', '1er', 'stat')}${th('total', 'Pkt', 'ct')}</tr></thead><tbody>${sortedRows().map((r) => `
     <tr class="${r.rank <= 3 ? 'top' : ''} ${isMe(session, r.name) ? 'me' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2">${esc(r.name)}</td>
-    ${spieltage.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<td class="day pend${c}">${r.totalOnly ? '-' : '·'}</td>` : `<td class="day ${isSolo(v, d) ? 'solo' : isBest(v, d) ? 'best' : ''}${c}">${tipsOf(r.name) ? `<a class="dl" href="${spieleHref(id, r.name, d)}" aria-label="${esc(r.name)}, Spieltag ${d}: ${v} Punkte, Spiele anzeigen">${v}</a>` : v}</td>`; }).join('')}
+    ${shown.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<td class="day pend${c}">${r.totalOnly ? '-' : '·'}</td>` : `<td class="day ${isSolo(v, d) ? 'solo' : isBest(v, d) ? 'best' : ''}${c}">${tipsOf(r.name) ? `<a class="dl" href="${spieleHref(id, r.name, d)}" aria-label="${esc(r.name)}, Spieltag ${d}: ${v} Punkte, Spiele anzeigen">${v}</a>` : v}</td>`; }).join('')}
     <td class="stat sep">${r.zwei ?? '–'}</td><td class="stat">${r.eins ?? '–'}</td><td class="ct">${r.total}</td></tr>`).join('')}</tbody></table>`;
 
   const listHtml = table.map((r) => {
-    const spark = spieltage.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<span class="sc n${c}"><i></i><em></em></span>`
+    const spark = shown.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<span class="sc n${c}"><i></i><em></em></span>`
       : `<span class="sc ${isBest(v, d) ? 'b' : ''}${c}"><i style="height:${Math.max(2, v / max * 24)}px"></i><em>${v}</em></span>`; }).join('');
-    const chart = spieltage.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<div class="n${c}"><span>0</span><b></b></div>`
+    const chart = shown.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<div class="n${c}"><span>0</span><b></b></div>`
       : `<div class="${isBest(v, d) ? 'b' : ''}${c}"><span>${v}</span><b style="height:${Math.max(3, v / max * 64)}px"></b></div>`; }).join('');
     return `<div class="item ${isMe(session, r.name) ? 'me' : ''}" data-open="false">
       <button class="lrow" aria-expanded="false" style="padding-inline:max(16px,env(safe-area-inset-left,0px))">
@@ -138,7 +141,7 @@ export async function renderTable(app, session, id) {
         <span class="pts">${r.total}</span>
       </button>
       <div class="detail gut"><div class="chart">${chart}</div>
-        <div class="days">${spieltage.map((d) => `<div class="${d === cur ? 'cur' : ''}">${d}</div>`).join('')}</div>
+        <div class="days">${shown.map((d) => `<div class="${d === cur ? 'cur' : ''}">${d}</div>`).join('')}</div>
         <div class="facts"><span><b>${r.zwei ?? '–'}</b>exakt (2 Pkt)</span><span><b>${r.eins ?? '–'}</b>Tendenz (1 Pkt)</span></div></div>
     </div>`;
   }).join('') + `<div class="gut lg"><span><i></i>Spieltagsbester (meiste Punkte am Spieltag)</span><span>Zahl unter dem Balken = Punkte</span>${cur !== null ? `<span><i class="curkey"></i>Spieltag ${cur} läuft – Punkte vorläufig</span>` : ''}</div>`;
@@ -169,8 +172,13 @@ export async function renderTable(app, session, id) {
     $('#liste').hidden = v !== 'liste';
     saveView(v);
   };
+  const toEnd = () => {
+    const w = app.querySelector('.wrap');
+    if (scrollToEnd && w && !$('#tabelle').hidden) { w.scrollLeft = w.scrollWidth; scrollToEnd = false; }
+  };
   setView(getView());
-  app.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.v)));
+  toEnd();
+  app.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { setView(b.dataset.v); toEnd(); }));
   app.querySelector('.wrap').addEventListener('click', (e) => {
     const b = e.target.closest('[data-sort]'); if (!b) return;
     const key = b.dataset.sort;
@@ -191,7 +199,7 @@ export async function renderTable(app, session, id) {
     if (prev.open.includes(i)) { el.dataset.open = 'true'; el.querySelector('.lrow').setAttribute('aria-expanded', 'true'); }
   });
   const wrap = app.querySelector('.wrap');
-  if (wrap) wrap.scrollLeft = prev.left;
+  if (wrap && !scrollToEnd) wrap.scrollLeft = prev.left;
   window.scrollTo(0, prev.top);
   };
 
