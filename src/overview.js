@@ -38,8 +38,18 @@ export async function computeSummary(meta, { canWrite = false } = {}) {
   if (!round) return null;
   const { spieltage, results, matches } = resolveResults(round, api?.matches, { completeDaysOnly: true });
   if (!matches.every((m) => m.finished)) return null;
-  return buildTable(round.players, results, spieltage);
+  return withBestDay(buildTable(round.players, results, spieltage));
 }
+
+/** Ergänzt je Spieler den besten Spieltag (`bp` Punkte, `bd` Spieltag; bei mehreren gleichen der erste). Ohne Tagesdaten 0. */
+export const withBestDay = (rows) => rows.map((r) => {
+  let bp = 0, bd = 0;
+  if (!r.totalOnly) for (const [d, v] of Object.entries(r.perDay ?? {})) if (v > bp) { bp = v; bd = Number(d); }
+  return { ...r, bp, bd };
+});
+
+/** Fehlen in einer gespeicherten Tabelle die Bestwerte je Spieltag (ältere Version), muss sie neu berechnet werden. */
+export const summaryStale = (summary) => !summary || summary.some((x) => x.bp == null);
 
 /**
  * Berechnet und speichert die Tabellen aller abgeschlossenen Halbserien, die noch keine haben (einmalige Nachberechnung).
@@ -47,7 +57,7 @@ export async function computeSummary(meta, { canWrite = false } = {}) {
  */
 export async function backfillSummaries(onProgress = () => {}) {
   const rounds = await listRounds();
-  const todo = rounds.filter((r) => !r.summary);
+  const todo = rounds.filter((r) => summaryStale(r.summary));
   let saved = 0;
   let open = 0;
   for (const meta of todo) {
