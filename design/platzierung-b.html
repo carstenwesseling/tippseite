@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tippspiel – Platzierung B: Liste mit Kurven</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="platz-base.css">
+<style>
+/* B: Layout wie die Liste. Rang links, Name, darunter die Platzierungskurve über die ganze Zeilenbreite (Spitze = oben). Aufklappen zeigt Platz je Spieltag. */
+.list{background:var(--surface);border-block:1px solid var(--line)}
+.item{border-bottom:1px solid var(--line)}.item:last-child{border:0}.item.me{background:var(--me)}
+.lrow{display:grid;grid-template-columns:34px minmax(0,1fr) 48px;align-items:center;gap:10px;width:100%;min-height:72px;padding:9px 16px;border:0;background:none;text-align:left}
+.nm{font-weight:600;display:block}
+.mini{position:relative;height:40px;margin-top:4px}.mini svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mini path{vector-effect:non-scaling-stroke;stroke-width:2.5}
+.mini i{position:absolute;right:-5px;width:10px;height:10px;border-radius:50%;transform:translateY(-50%);border:2px solid var(--surface)}
+.tr{font:700 15px/1 var(--display);text-align:right;color:var(--muted)}.tr.up{color:var(--pitch)}.tr.dn{color:#b3261e}
+@media(prefers-color-scheme:dark){.tr.dn{color:#ff8a80}}
+.detail{display:none;padding:0 16px 14px}.item[data-open="true"] .detail{display:block}
+.dwrap{overflow-x:auto;border-top:1px dashed var(--line);padding-top:8px}
+.dwrap svg{display:block}.dn2{font:700 12px var(--text);fill:var(--ink);text-anchor:middle}.dl{font:600 11px var(--text);fill:var(--muted);text-anchor:middle}
+.gl{stroke:var(--grid)}
+.facts{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-top:6px}.facts b{font:700 18px/1 var(--display);color:var(--ink);margin-right:4px}
+@media(min-width:1000px){.list{border:1px solid var(--line);border-radius:6px;margin-inline:max(16px,env(safe-area-inset-left,0px))}.lrow{grid-template-columns:40px 170px minmax(0,1fr) 56px;gap:18px}.mini{margin-top:0}.lrow .who{display:contents}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<p class="note gut">Vorschlag B · Beispieldaten. Sortiert nach aktuellem Platz. Die Kurve zeigt die Platzierung über alle gespielten Spieltage (oben = Platz 1), der Pfeil rechts die Änderung gegenüber dem Spieltag davor. Zeile antippen: Platz je Spieltag als Zahl.</p>
+<script src="data.js"></script><script src="platz.js"></script>
+<script>
+const { T, n, P, E, curve, head } = PLATZ, N = P.length;
+const col = (p) => (p.name === T.me ? 'var(--pitch)' : `hsl(${p.hue} 55% var(--l))`);
+const order = [...P].sort((a, b) => a.rk[n - 1] - b.rk[n - 1] || b.total - a.total);
+const mini = (p) => { const pts = p.rk.map((r, d) => [d / (n - 1) * 100, (r - 1) / (N - 1) * 36 + 2]);
+  return `<div class="mini"><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path class="ln" style="stroke:${col(p)}" d="${curve(pts)}"/></svg><i style="top:${(p.rk[n - 1] - 1) / (N - 1) * 90 + 5}%;background:${col(p)}"></i></div>`; };
+const big = (p) => { const cw = 38, rh = 12, W = 20 + (n - 1) * cw + 20, H = 30 + (N - 1) * rh + 10;
+  const x = (d) => 20 + d * cw, y = (r) => 24 + (r - 1) * rh;
+  const gl = [1, 5, 10, N].map((r) => `<line class="gl" x1="0" x2="${W}" y1="${y(r)}" y2="${y(r)}"/>`).join('');
+  return `<div class="dwrap"><svg width="${Math.max(W, 300)}" height="${H}" viewBox="0 0 ${W} ${H}">${gl}${T.days.slice(0, n).map((d, i) => `<text class="dl" x="${x(i)}" y="10">${d}</text>`).join('')}
+  <path class="ln" style="stroke-width:3;stroke:${col(p)}" d="${curve(p.rk.map((r, d) => [x(d), y(r)]))}"/>
+  ${p.rk.map((r, d) => `<circle class="dot" cx="${x(d)}" cy="${y(r)}" r="9" style="fill:${col(p)}"/><text class="dn2" style="fill:#fff" x="${x(d)}" y="${y(r) + 4}">${r}</text>`).join('')}</svg></div>`; };
+document.getElementById('app').innerHTML = head() + `<main><div class="list">${order.map((p) => { const r = p.rk[n - 1], dlt = p.rk[n - 2] - r;
+  return `<div class="item ${p.name === T.me ? 'me' : ''}" data-open="false"><button class="lrow" aria-expanded="false"><span class="rk ${r === 1 ? 'lead' : ''}">${r}</span>
+  <span class="who"><span class="nm">${E(p.name)}</span>${mini(p)}</span><span class="tr ${dlt > 0 ? 'up' : dlt < 0 ? 'dn' : ''}">${dlt > 0 ? '▲ ' + dlt : dlt < 0 ? '▼ ' + -dlt : '–'}</span></button>
+  <div class="detail">${big(p)}<div class="facts"><span><b>${Math.min(...p.rk)}</b>bester Platz</span><span><b>${Math.max(...p.rk)}</b>schlechtester Platz</span></div></div></div>`; }).join('')}</div></main>`;
+document.querySelector('.list').addEventListener('click', (e) => { const b = e.target.closest('.lrow'); if (!b) return; const it = b.parentElement, o = it.dataset.open !== 'true'; it.dataset.open = o; b.setAttribute('aria-expanded', o);
+  if (o) { const w = it.querySelector('.dwrap'); w.scrollLeft = w.scrollWidth; } });
+</script>
+</body></html>

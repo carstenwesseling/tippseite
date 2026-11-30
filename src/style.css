@@ -1,5 +1,6 @@
 /* Design D: Look von A (hell, Rasengrün, schmale Kopfzeile). Unter dem kleinen Halbserien-Dropdown die Statistikzeile aus B, rechts der Ansichtsschalter Tabelle | Liste. */
 :root {
+  --l: 42%;
   --bg: #f4f6f3; --surface: #ffffff; --ink: #101a14; --muted: #5d6b62; --line: #dfe5e0;
   --pitch: #0b7a3f; --pitch-ink: #ffffff; --pitch-soft: #dff1e5; --me: #f0f7f2; --bar: #c4d6ca;
   --card: #f7d117; --card-ink: #231c00;
@@ -9,10 +10,10 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0d1310; --surface: #131b16; --ink: #eaf1ec; --muted: #93a39a; --line: #243029;
-  --pitch: #34c46c; --pitch-ink: #07140c; --pitch-soft: #173a25; --me: #17231c; --bar: #35503f; --g-bg: #0e2418; --g-row: #133021; --g-muted: #8db39c; --g-line: #ffffff22; --g-bar: #ffffff40; color-scheme: dark; } }
+  --pitch: #34c46c; --pitch-ink: #07140c; --pitch-soft: #173a25; --me: #17231c; --bar: #35503f; --g-bg: #0e2418; --g-row: #133021; --g-muted: #8db39c; --g-line: #ffffff22; --g-bar: #ffffff40; --l: 62%; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #0d1310; --surface: #131b16; --ink: #eaf1ec; --muted: #93a39a; --line: #243029;
-  --pitch: #34c46c; --pitch-ink: #07140c; --pitch-soft: #173a25; --me: #17231c; --bar: #35503f; --g-bg: #0e2418; --g-row: #133021; --g-muted: #8db39c; --g-line: #ffffff22; --g-bar: #ffffff40; color-scheme: dark; }
+  --pitch: #34c46c; --pitch-ink: #07140c; --pitch-soft: #173a25; --me: #17231c; --bar: #35503f; --g-bg: #0e2418; --g-row: #133021; --g-muted: #8db39c; --g-line: #ffffff22; --g-bar: #ffffff40; --l: 62%; color-scheme: dark; }
 
 * { box-sizing: border-box; }
 body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--ink); font: 400 15px/1.4 var(--text); -webkit-text-size-adjust: 100%; }
@@ -84,49 +85,36 @@ th[data-dir="1"]::after { content: " ▲"; } th[data-dir="-1"]::after { content:
 .hint { padding-block: 8px; color: var(--muted); font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
 .hint i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--pitch-soft); border: 1px solid var(--pitch); vertical-align: -1px; margin-right: 5px; }
 
-/* Ansicht Liste (B): grüne Rasenfläche, Balken je Spieltag direkt in jeder Zeile, Tippen zeigt Werte und Kennzahlen */
-#liste { --surface: var(--g-bg); --ink: var(--g-ink); --muted: var(--g-muted); --line: var(--g-line); --me: var(--g-row); --bar: var(--g-bar); --pitch: var(--g-on); }
-.list { background: var(--g-bg); color: var(--g-ink); padding-block: 2px; }
-@media (min-width: 760px) { .list { border-radius: 6px; margin-inline: max(16px, env(safe-area-inset-left, 0px)); } }
-.item { border-bottom: 1px solid var(--line); }
-.item:last-child { border-bottom: 0; }
-.item.me { background: var(--me); }
-.lrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding-block: 9px; }
 .rank { font: 700 26px/1 var(--display); text-align: center; color: var(--muted); }
-.rank.lead { background: var(--card); color: var(--card-ink); border-radius: 3px; width: 26px; height: 32px; display: grid; place-items: center; transform: rotate(-4deg); margin-inline: auto; }
-.who { min-width: 0; }
 .nm { display: block; font-weight: 600; font-size: 16px; }
-.spark { display: flex; align-items: end; gap: 2px; margin-top: 6px; }
-.sc { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: end; }
-.sc i { display: block; width: 100%; background: var(--bar); border-radius: 1px 1px 0 0; min-height: 2px; }
-.sc.b i { background: var(--g-on); }
-.sc.n i { background: var(--line); min-height: 1px; }
-.sc em { font: 500 9px/1 var(--text); font-style: normal; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; height: 9px; }
-.sc.b em { color: var(--ink); font-weight: 700; }
-.item[data-open="true"] .spark { display: none; }
-.lg { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 10px 12px; color: var(--muted); font-size: 12px; }
-.lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--g-on); vertical-align: -1px; margin-right: 6px; }
-.pts { font: 700 32px/1 var(--display); font-variant-numeric: tabular-nums; text-align: right; min-width: 44px; }
-.nums { display: none; }
-.detail { display: none; padding: 0 70px 14px 44px; }
-.item[data-open="true"] .detail { display: block; }
-.chart { display: flex; align-items: end; gap: 3px; height: 92px; }
-.chart div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: end; align-items: center; height: 100%; font-size: 9px; color: var(--muted); }
-.chart b { display: block; width: 100%; background: var(--bar); border-radius: 2px 2px 0 0; margin-bottom: 3px; }
-.chart .b b { background: var(--g-on); }
-.chart .n b { background: none; border-bottom: 1px dashed var(--line); height: 0 !important; }
-.chart span { color: var(--ink); font-size: 10px; font-weight: 600; margin-bottom: 2px; }
-.chart .n span { opacity: 0; }
-.days { display: flex; gap: 3px; font-size: 9px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
-.days div { flex: 1; text-align: center; }
-.facts { display: flex; gap: 22px; margin-top: 12px; font-size: 12px; color: var(--muted); }
-.facts b { display: block; font: 700 22px/1.1 var(--display); color: var(--ink); }
-@media (min-width: 760px) {
-  .lrow { grid-template-columns: 40px minmax(0, 1fr) 190px 56px; gap: 18px; padding-inline: 12px; }
-  .nums { display: flex; gap: 14px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; justify-content: end; }
-  .nums b { color: var(--ink); font-weight: 600; }
-  .detail { padding-left: 70px; padding-right: 100px; }
-}
+/* Ansicht Platzierung: Kurvendiagramm über alle gezeigten Spieltage, Mitspieler per Chip wählbar, Tippen auf einen Spieltag zeigt dessen Rangliste */
+.pl-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; padding-block: 2px; }
+.pl-chip { flex: none; border-radius: 99px; padding: 4px 11px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.pl-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.pl-chip[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); font-weight: 600; }
+.pl-chip[aria-pressed="false"] i { opacity: .35; }
+.pl-chart { background: var(--surface); border-block: 1px solid var(--line); padding: 6px 0 2px; }
+.pl-chart svg { display: block; width: 100%; height: auto; }
+.pl-ln { fill: none; stroke: var(--line); stroke-width: 1.6; stroke-linecap: round; }
+.pl-ln.on { stroke-width: 3.4; }
+.pl-dot { stroke: var(--surface); stroke-width: 2; }
+.pl-gl { stroke: var(--line); }
+.pl-dl { font: 600 10.5px var(--text); fill: var(--muted); text-anchor: middle; }
+.pl-dl.cur { fill: var(--ink); font-weight: 700; }
+.pl-yl { font: 700 12px var(--display); fill: var(--muted); text-anchor: end; }
+.pl-hit { fill: transparent; cursor: pointer; }
+.pl-hit.sel { fill: var(--pitch-soft); }
+.pl-day { background: var(--surface); border-block: 1px solid var(--line); margin-top: 10px; padding: 10px max(16px, env(safe-area-inset-left, 0px)); }
+.pl-day h3 { margin: 0 0 6px; font: 700 16px var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.pl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+.pl-row { display: flex; align-items: center; gap: 8px; height: 30px; border-bottom: 1px solid var(--line); font-size: 14px; min-width: 0; }
+.pl-row .pl-rk { font: 700 18px/1 var(--display); width: 22px; text-align: center; color: var(--muted); }
+.pl-row.me { background: var(--me); font-weight: 700; }
+.pl-row em { margin-left: auto; font: 700 13px var(--display); font-style: normal; color: var(--muted); }
+.pl-row em.up { color: var(--pitch); } .pl-row em.dn { color: #b3261e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pl-row em.dn { color: #ff8a80; } }
+:root[data-theme="dark"] .pl-row em.dn { color: #ff8a80; }
+@media (min-width: 1000px) { .pl-chart, .pl-day { border: 1px solid var(--line); border-radius: 6px; margin-inline: max(16px, env(safe-area-inset-left, 0px)); } .pl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .wrap th, .wrap td { padding: 0 6px; } }
 
 /* ---- App-spezifisch: Formulare, Karten, Meldungen (Verwaltung, Startseite) ---- */
@@ -143,10 +131,9 @@ code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--line); 
 .muted { color: var(--muted); font-size: 12.5px; }
 button, input, select { padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
 select { max-width: 100%; }
-button:not(.lrow):not(.seg button):hover { border-color: var(--pitch); }
+button:not(.seg button):hover { border-color: var(--pitch); }
 .seg button { border: 0; background: transparent; }
 .seg button[aria-pressed="true"] { background: var(--pitch); }
-.lrow { border: 0; background: none; text-align: left; color: inherit; border-radius: 0; }
 .title select { border: 0; background: transparent; padding: 0 18px 0 0; }
 .linkbtn { border: 0; background: none; padding: 0; color: var(--muted); font-weight: 500; font-size: 13px; }
 a.round { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -186,10 +173,6 @@ input[type="file"] { max-width: 100%; }
 /* Laufender Spieltag: Spalte farbig markiert, bis das letzte Spiel beendet ist */
 .wrap th.day.cur, .wrap td.day.cur { background: color-mix(in srgb, var(--pitch) 16%, var(--surface)); }
 .wrap th.day.cur { background: var(--card); color: var(--card-ink); box-shadow: none; }
-/* Liste: gleiche Markierung wie in der Tabelle – Spalte getönt, Spieltagsnummer gelb */
-.sc.cur, .chart .cur { background: #ffffff1f; border-radius: 3px; box-shadow: inset 0 3px 0 var(--card); }
-.days .cur { background: var(--card); color: var(--card-ink); font-weight: 700; border-radius: 3px; }
-.lg .curkey { background: var(--card); }
 .curkey { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--pitch) 35%, var(--surface)); margin-right: 6px; vertical-align: -1px; }
 
 /* ---- Tippformular (Vorschlag B "Spielfeld") ---- */

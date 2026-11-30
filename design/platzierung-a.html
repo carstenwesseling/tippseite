@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tippspiel – Platzierung A: Bump-Chart</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="platz-base.css">
+<style>
+/* A: alle Mitspieler als Linien in einem Diagramm; Rang links fest, Namen am Ende der Linien, Diagramm scrollt nach rechts. */
+.chart{display:grid;grid-template-columns:34px minmax(0,1fr);background:var(--surface);border-block:1px solid var(--line)}
+.axis{display:grid;padding-top:34px}.axis span{font:700 18px/1 var(--display);color:var(--muted);display:grid;place-items:center;height:30px}
+.wrap{overflow-x:auto;overscroll-behavior-x:contain}
+.wrap svg{display:block}
+.ln{stroke-width:2.2;opacity:.45;cursor:pointer}.ln.me,.ln.sel{stroke-width:4;opacity:1}
+.dim .ln:not(.sel):not(.me){opacity:.18}
+.lab{font:600 13px var(--text);fill:var(--ink);cursor:pointer}.lab.me{font-weight:700;fill:var(--pitch)}
+.dim .lab:not(.sel):not(.me){fill:var(--muted)}
+.dl{font:600 11px var(--text);fill:var(--muted);text-anchor:middle}
+.gl{stroke:var(--grid)}
+@media(min-width:1000px){.chart{border:1px solid var(--line);border-radius:6px;margin-inline:max(16px,env(safe-area-inset-left,0px))}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<p class="note gut">Vorschlag A · Beispieldaten. Alle Mitspieler als Linien: oben = Platz 1. Auf eine Linie oder einen Namen tippen hebt sie hervor. Die Gesamtpunkte entfallen, dafür ist die Linie breiter.</p>
+<script src="data.js"></script><script src="platz.js"></script>
+<script>
+const { T, n, P, E, curve, head } = PLATZ, cw = 40, rh = 30, tp = 34, W = 20 + (n - 1) * cw + 110, H = tp + P.length * rh + 6;
+const x = (d) => 20 + d * cw, y = (r) => tp + (r - 0.5) * rh;
+const lines = P.map((p, i) => `<g data-i="${i}"><path class="ln ${p.name === T.me ? 'me' : ''}" style="stroke:${p.name === T.me ? 'var(--pitch)' : `hsl(${p.hue} 55% var(--l))`}" d="${curve(p.ur.map((r, d) => [x(d), y(r)]))}"/>
+  <circle class="dot" cx="${x(n - 1)}" cy="${y(p.ur[n - 1])}" r="5" style="fill:${p.name === T.me ? 'var(--pitch)' : `hsl(${p.hue} 55% var(--l))`}"/>
+  <text class="lab ${p.name === T.me ? 'me' : ''}" x="${x(n - 1) + 11}" y="${y(p.ur[n - 1]) + 4.5}">${E(p.name)}</text></g>`).join('');
+const grid = Array.from({ length: P.length }, (_, r) => `<line class="gl" x1="0" x2="${W}" y1="${y(r + 1)}" y2="${y(r + 1)}"/>`).join('');
+const days = T.days.slice(0, n).map((d, i) => `<text class="dl" x="${x(i)}" y="20">${d}</text>`).join('');
+document.getElementById('app').innerHTML = PLATZ.head() + `<main><div class="chart"><div class="axis">${P.map((_, r) => `<span>${r + 1}</span>`).join('')}</div>
+<div class="wrap" tabindex="0" aria-label="Platzierungsverlauf, seitlich scrollbar"><svg width="${Math.max(W, 560)}" height="${H}" viewBox="0 0 ${W} ${H}">${grid}${days}${lines}</svg></div></div>
+<div class="hint gut"><span>Spieltag oben · Platz links (1 = Spitze)</span><span>Linie antippen zum Hervorheben</span></div></main>`;
+const wrap = document.querySelector('.wrap'), chart = document.querySelector('.chart');
+wrap.scrollLeft = wrap.scrollWidth;
+chart.addEventListener('click', (e) => { const g = e.target.closest('g[data-i]'); const was = g?.querySelector('.ln').classList.contains('sel');
+  chart.querySelectorAll('.sel').forEach((el) => el.classList.remove('sel')); chart.classList.remove('dim');
+  if (g && !was) { g.querySelectorAll('.ln,.lab').forEach((el) => el.classList.add('sel')); chart.classList.add('dim'); g.parentNode.appendChild(g); } });
+</script>
+</body></html>
