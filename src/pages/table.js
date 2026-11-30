@@ -162,7 +162,8 @@ export async function renderTable(app, session, id) {
     const dls = shown.map((d, k) => `<text class="pl-dl${d === cur ? ' cur' : ''}" x="${x(k)}" y="${H - 3}">${d}</text>`).join('');
     const rows = table.map((r, i) => i).sort((a, b) => ur[a][day] - ur[b][day]).map((i) => { const r = table[i], dl = day ? cr[i][day - 1] - cr[i][day] : 0;
       return `<div class="pl-row ${isMe(session, r.name) ? 'me' : ''}"><span class="pl-rk">${cr[i][day]}</span><span>${esc(r.name)}</span><em class="${dl > 0 ? 'up' : dl < 0 ? 'dn' : ''}">${dl > 0 ? `▲ ${dl}` : dl < 0 ? `▼ ${-dl}` : '–'}</em></div>`; }).join('');
-    return `<div class="pl-chips gut" role="group" aria-label="Mitspieler wählen">${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${esc(r.name)}</button>`).join('')}</div>
+    const allOn = table.every((r) => pick.names.has(r.name));
+    return `<div class="pl-chips gut" role="group" aria-label="Mitspieler wählen"><button type="button" class="pl-chip pl-all" style="--c:var(--ink)" data-all="1" aria-pressed="${allOn}" title="Alle Mitspieler anzeigen bzw. zurück zur Standardauswahl"><i></i>Alle</button>${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${esc(r.name)}</button>`).join('')}</div>
       <div class="pl-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Platzierungsverlauf je Spieltag">${hits}${ticks}${lines}${ends}${marks}${dls}</svg></div>
       <section class="pl-day"><h3>Spieltag ${shown[day]}${shown[day] === cur ? ' (läuft, vorläufig)' : ''} · Rangliste</h3><div class="pl-grid">${rows}</div></section>
       <div class="gut hint"><span>Oben = Platz 1, Platz nach den bis dahin gesammelten Punkten</span><span>Mitspieler per Chip wählen · Spieltag antippen für dessen Rangliste</span></div>`;
@@ -225,7 +226,10 @@ export async function renderTable(app, session, id) {
   $('#round').addEventListener('change', (e) => { location.hash = `#/runde/${e.target.value}`; });
   $('#platzierung').addEventListener('click', (e) => {
     const c = e.target.closest('.pl-chip'), h = e.target.closest('.pl-hit');
-    if (c) { const nm = c.dataset.n; if (pick.names.has(nm)) pick.names.delete(nm); else pick.names.add(nm); }
+    if (c?.dataset.all) {
+      if (table.every((r) => pick.names.has(r.name))) pick.names = new Set([table[0].name, ...table.filter((r) => isMe(session, r.name)).map((r) => r.name)]);
+      else pick.names = new Set(table.map((r) => r.name));
+    } else if (c) { const nm = c.dataset.n; if (pick.names.has(nm)) pick.names.delete(nm); else pick.names.add(nm); }
     else if (h) pick.day = Number(h.dataset.k);
     else return;
     const sec = e.currentTarget, left = sec.querySelector('.pl-chips')?.scrollLeft ?? 0;
