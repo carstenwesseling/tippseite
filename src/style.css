@@ -400,3 +400,4 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--ink); }
 .pl-nm { font: 600 11px var(--text); }
 .pl-hp { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; pointer-events: stroke; }
 .pl-tip { position: absolute; z-index: 5; pointer-events: none; white-space: nowrap; font: 600 12px var(--text); padding: 3px 8px; border-radius: 5px; background: var(--ink); color: var(--surface); box-shadow: 0 2px 6px #0003; }
+.pl-cap { font: 700 11px var(--display); letter-spacing: .08em; text-transform: uppercase; fill: var(--ink); }
