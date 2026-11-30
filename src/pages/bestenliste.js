@@ -32,7 +32,7 @@ export async function renderBestenliste(app, session) {
       for (const row of r.rows) {
         const k = normName(row.name);
         if (row.dm > 0) dm.set(k, { name: row.name, anzahl: (dm.get(k)?.anzahl ?? 0) + row.dm });
-        for (const [d, v] of Object.entries(row.pd ?? {})) day.push({ name: row.name, punkte: v, halbserie: r.label, spieltag: Number(d) });
+        for (const [d, v] of Object.entries(row.pd ?? {})) day.push({ key: k, name: row.name, punkte: v, halbserie: r.label, spieltag: Number(d) });
         const a = agg.get(k) ?? { name: row.name, total: 0, teilnahmen: 0, p1: 0, p2: 0, p3: 0 };
         a.total += row.total;
         a.teilnahmen += 1;
@@ -40,7 +40,10 @@ export async function renderBestenliste(app, session) {
         agg.set(k, a);
       }
     }
-    return { list: [...agg.values()].map((a) => ({ ...a, schnitt: a.total / a.teilnahmen })), halbserien: n, days: day, maxDays: [...dm.values()] };
+    const best = new Map(); // höchstes Tagesergebnis je Person
+    for (const e of day) best.set(e.key, Math.max(best.get(e.key) ?? 0, e.punkte));
+    return { list: [...agg.values()].map((a) => ({ ...a, schnitt: a.total / a.teilnahmen })), halbserien: n, days: day.filter((e) => e.punkte === best.get(e.key)), // je Person nur das höchste Ergebnis, dafür jedes Mal, wenn es erzielt wurde
+      maxDays: [...dm.values()] };
   };
   let scope = 'l1';
   const range = { von: -Infinity, bis: Infinity }; // Zeitraum nach Saison (Startjahr)
