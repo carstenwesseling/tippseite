@@ -1,7 +1,7 @@
 import { listRounds, saveRoundSummary } from '../db.js';
 import { esc } from '../util.js';
-import { normName, samePerson } from '../halbserie.js';
-import { computeOverview, computeSummary } from '../overview.js';
+import { normName, samePerson, roundLabel } from '../halbserie.js';
+import { computeOverview, computeSummary, summaryStale } from '../overview.js';
 import { pointsCardHtml } from './punkte.js';
 
 const fmt = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -12,23 +12,27 @@ export async function renderBestenliste(app, session) {
   // Abgeschlossene Halbserien tragen ihre fertige Tabelle (`summary`) im Dokument: dann sind keine weiteren Lesezugriffe nötig.
   // Fehlt sie (neue Halbserie), wird sie berechnet und – als Admin – gespeichert; alle gleichzeitig.
   const played = (await Promise.all(rounds.map(async (meta) => {
-    let rows = meta.summary?.map((x) => ({ name: x.n, total: x.t, rank: x.r }));
+    let rows = summaryStale(meta.summary) ? null : meta.summary.map((x) => ({ name: x.n, total: x.t, rank: x.r, bp: x.bp, bd: x.bd, dm: x.dm }));
     if (!rows) {
       rows = await computeSummary(meta, { canWrite: session.isAdmin }); // null = noch nicht abgeschlossen
       if (rows && session.isAdmin) saveRoundSummary(meta.id, rows).catch(() => {});
     }
-    return rows ? { liga: meta.liga ?? null, jahr: meta.jahr, rows } : null;
+    return rows ? { liga: meta.liga ?? null, jahr: meta.jahr, label: roundLabel(meta), rows } : null;
   }))).filter(Boolean); // { liga, jahr, rows } je abgeschlossener Halbserie
   // Liga 2 = Halbserien mit Liga 2; Liga 1 = alle übrigen (Liga 1 und Halbserien ohne Ligaangabe).
   const SCOPES = { l1: 'Liga 1', l2: 'Liga 2' };
   const inScope = (r, scope) => scope === 'l2' ? r.liga === 2 : r.liga !== 2;
   const aggregate = (scope) => {
     const agg = new Map();
+    const day = new Map(); // bester Spieltag je Person
+    const dm = new Map(); // Tageshöchstwerte je Person
     let n = 0;
     for (const r of played.filter((x) => inScope(x, scope) && x.jahr >= range.von && x.jahr <= range.bis)) {
       n++;
       for (const row of r.rows) {
         const k = normName(row.name);
+        if (row.dm > 0) dm.set(k, { name: row.name, anzahl: (dm.get(k)?.anzahl ?? 0) + row.dm });
+        if (row.bp > 0 && row.bp > (day.get(k)?.punkte ?? 0)) day.set(k, { name: row.name, punkte: row.bp, halbserie: r.label, spieltag: row.bd });
         const a = agg.get(k) ?? { name: row.name, total: 0, teilnahmen: 0, p1: 0, p2: 0, p3: 0 };
         a.total += row.total;
         a.teilnahmen += 1;
@@ -36,7 +40,7 @@ export async function renderBestenliste(app, session) {
         agg.set(k, a);
       }
     }
-    return { list: [...agg.values()].map((a) => ({ ...a, schnitt: a.total / a.teilnahmen })), halbserien: n };
+    return { list: [...agg.values()].map((a) => ({ ...a, schnitt: a.total / a.teilnahmen })), halbserien: n, days: [...day.values()], maxDays: [...dm.values()] };
   };
   let scope = 'l1';
   const range = { von: -Infinity, bis: Infinity }; // Zeitraum nach Saison (Startjahr)
@@ -50,6 +54,8 @@ export async function renderBestenliste(app, session) {
   };
   let all = [];
   let nRounds = 0;
+  let bestDays = [];
+  let maxDays = [];
   const byName = (a, b) => a.name.localeCompare(b.name, 'de');
   const num = { schnitt: (r) => r.schnitt, total: (r) => r.total, teilnahmen: (r) => r.teilnahmen, p1: (r) => r.p1, p2: (r) => r.p2, p3: (r) => r.p3 };
   // Rang nach dem gewählten Kriterium (beste = 1, Gleichstand = gleicher Rang); Gleichstände nach Schnitt, Punkten, Name.
@@ -69,7 +75,7 @@ export async function renderBestenliste(app, session) {
   };
   const th = (key, cls, label) => `<th class="${cls} sortable" data-sort="${key}">${label}${sort.key === key ? (sort.dir > 0 === (key === 'name') ? ' ▲' : ' ▼') : ''}</th>`;
   const render = () => {
-    ({ list: all, halbserien: nRounds } = aggregate(scope));
+    ({ list: all, halbserien: nRounds, days: bestDays, maxDays } = aggregate(scope));
     const rows = body();
     const years = [...new Set(played.filter((x) => inScope(x, scope)).map((x) => x.jahr))].sort((a, b) => a - b);
     const opt = (cur) => years.map((y) => `<option value="${y}"${y === cur ? ' selected' : ''}>${saison(y)}</option>`).join('');
@@ -78,10 +84,16 @@ export async function renderBestenliste(app, session) {
     const minT = Math.min(MAXMIN, Math.max(1, Math.ceil(nRounds / 2)));
     const byPts = [...all].sort((a, b) => b.total - a.total || b.schnitt - a.schnitt || byName(a, b)).slice(0, topN);
     const bySchnitt = all.filter((r) => r.teilnahmen >= minT).sort((a, b) => b.schnitt - a.schnitt || b.total - a.total || byName(a, b)).slice(0, topN);
+    const rankBy = (list, key) => { list.forEach((r, i) => { r.rang = i > 0 && list[i - 1][key] === r[key] ? list[i - 1].rang : i + 1; }); return list; }; // Gleichstand = gleicher Platz
+    const byDay = rankBy([...bestDays].sort((a, b) => b.punkte - a.punkte || byName(a, b)).slice(0, topN), 'punkte');
+    const byMax = rankBy([...maxDays].sort((a, b) => b.anzahl - a.anzahl || byName(a, b)).slice(0, topN), 'anzahl');
+    const plist = (list, sub, val) => `<ol class="pl2">${list.map((r) => `<li><span class="n">${r.rang}</span><a href="#/bestenliste/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b>${sub(r) ? `<small>${esc(sub(r))}</small>` : ''}</a><span class="v">${val(r)}</span></li>`).join('')}</ol>`;
     const charts = rows.length ? `<div class="gut bctl"><label>Zeitraum von <select data-range="von">${opt(von)}</select></label><label>bis <select data-range="bis">${opt(bis)}</select></label>
       <label>Anzeige <select data-topn>${[[10, 'Top 10'], [15, 'Top 15'], [25, 'Top 25'], [50, 'Top 50'], [9999, 'Alle']].map(([v, l]) => `<option value="${v}"${v === topN ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="gut bcharts"><section><h2>Meiste Punkte</h2>${bars(byPts, (r) => r.total, (r) => r.total, 0)}</section>
-      <section><h2>Bester Schnitt <small>ab ${minT} Teilnahmen</small></h2>${bars(bySchnitt, (r) => r.schnitt, (r) => fmt(r.schnitt), Math.floor(Math.min(...bySchnitt.map((r) => r.schnitt)) - 2))}</section></div>` : '';
+      <section><h2>Bester Schnitt <small>ab ${minT} Teilnahmen</small></h2>${bars(bySchnitt, (r) => r.schnitt, (r) => fmt(r.schnitt), Math.floor(Math.min(...bySchnitt.map((r) => r.schnitt)) - 2))}</section></div>
+      <div class="gut bcharts"><section><h2>Meiste Punkte an einem Spieltag</h2>${plist(byDay, (r) => `${r.halbserie} · Spieltag ${r.spieltag}`, (r) => r.punkte)}</section>
+      <section><h2>Meiste Tageshöchstwerte <small>Spieltage mit den meisten Punkten</small></h2>${plist(byMax, () => '', (r) => r.anzahl)}</section></div>` : '';
     app.innerHTML = `<div class="gut head"><div class="hl"><h1 class="plain">Bestenliste</h1>
     <div class="meta">${SCOPES[scope]}${years.length ? ` · ${saison(von)}–${saison(bis)}` : ''} · ${nRounds} Halbserien · ${rows.length} Mitglieder</div></div>
     <div class="seg" role="group" aria-label="Liga">${Object.entries(SCOPES).map(([k, l]) => `<button data-scope="${k}" aria-pressed="${k === scope}">${l}</button>`).join('')}</div></div>
