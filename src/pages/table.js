@@ -72,6 +72,7 @@ export async function renderTable(app, session, id) {
   };
   if (round.kind !== 'chronik') await load(false);
 
+  let firstDraw = true;
   let scrollToEnd = true; // beim Öffnen ganz nach rechts scrollen, damit der letzte Spieltag und die Summen sichtbar sind
   const sort = { key: 'rank', dir: 'asc' }; // bleibt bei automatischer Aktualisierung erhalten
   const draw = () => {
@@ -174,7 +175,20 @@ export async function renderTable(app, session, id) {
   };
   const toEnd = () => {
     const w = app.querySelector('.wrap');
-    if (scrollToEnd && w && !$('#tabelle').hidden) { w.scrollLeft = w.scrollWidth; scrollToEnd = false; }
+    if (!scrollToEnd || !w || $('#tabelle').hidden) return;
+    scrollToEnd = false;
+    // Auf dem Handy steht die endgültige Breite erst nach Layout/Schriftladen fest: mehrfach nachziehen,
+    // solange die Person nicht selbst gewischt hat.
+    let touched = false;
+    const stop = () => { touched = true; };
+    w.addEventListener('touchstart', stop, { once: true, passive: true });
+    w.addEventListener('wheel', stop, { once: true, passive: true });
+    const go = () => { if (!touched && w.isConnected) w.scrollLeft = w.scrollWidth; };
+    go();
+    requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+    setTimeout(go, 150);
+    setTimeout(go, 600);
+    document.fonts?.ready.then(go).catch(() => {});
   };
   setView(getView());
   toEnd();
@@ -199,7 +213,8 @@ export async function renderTable(app, session, id) {
     if (prev.open.includes(i)) { el.dataset.open = 'true'; el.querySelector('.lrow').setAttribute('aria-expanded', 'true'); }
   });
   const wrap = app.querySelector('.wrap');
-  if (wrap && !scrollToEnd) wrap.scrollLeft = prev.left;
+  if (wrap && !firstDraw) wrap.scrollLeft = prev.left;
+  firstDraw = false;
   window.scrollTo(0, prev.top);
   };
 
