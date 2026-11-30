@@ -51,7 +51,8 @@ const isMe = (session, name) => {
 let pollTimer = null;
 let pollToken = 0;
 /** Beendet die automatische Aktualisierung (beim Seitenwechsel). */
-export function stopPolling() { clearTimeout(pollTimer); pollTimer = null; pollToken++; }
+let resizeFn = null;
+export function stopPolling() { if (resizeFn) window.removeEventListener('resize', resizeFn); resizeFn = null; clearTimeout(pollTimer); pollTimer = null; pollToken++; }
 
 const POLL_MS = 60 * 1000; // laufender Spieltag: jede Minute
 const IDLE_MS = 5 * 60 * 1000; // Spiele stehen noch aus: nur die Anzeige neu bewerten
@@ -74,7 +75,7 @@ export async function renderTable(app, session, id) {
 
   let firstDraw = true;
   let scrollToEnd = true; // beim Öffnen ganz nach rechts scrollen, damit der letzte Spieltag und die Summen sichtbar sind
-  const pick = { names: null, day: null }; // Auswahl in der Ansicht Platzierung bleibt bei Aktualisierung erhalten
+  const pick = { names: null, day: null, w: 0 }; // Auswahl in der Ansicht Platzierung bleibt bei Aktualisierung erhalten
   const sort = { key: 'rank', dir: 'asc' }; // bleibt bei automatischer Aktualisierung erhalten
   const draw = () => {
   const { source, spieltage, results, matches } = resolveResults(round, api?.matches, { live: true });
@@ -147,8 +148,10 @@ export async function renderTable(app, session, id) {
       return `<div class="msg gut">${table.some((r) => r.totalOnly) ? 'Für diese Halbserie liegen keine Punkte je Spieltag vor, daher gibt es keinen Platzierungsverlauf.' : 'Noch keine Ergebnisse, daher gibt es noch keinen Platzierungsverlauf.'}</div>`;
     }
     if (!pick.names) pick.names = new Set([table[0].name, ...table.filter((r) => isMe(session, r.name)).map((r) => r.name)]);
+    const sel0 = () => table.filter((r) => pick.names.has(r.name));
     const day = pick.day == null || pick.day >= n ? n - 1 : pick.day;
-    const W = 360, L = 22, R = 62, rh = 22, H = 22 + (N - 1) * rh + 18;
+    const longest = Math.max(...sel0().map((r) => r.name.length), 4);
+    const W = pick.w || 360, L = 22, R = Math.min(110, 20 + longest * 6), rh = 22, H = 22 + (N - 1) * rh + 18;
     const span = n > 1 ? (W - L - R) / (n - 1) : 40;
     const x = (k) => (n > 1 ? L + k * span : (L + W - R) / 2), y = (r) => 22 + (r - 1) * rh;
     const sel = table.filter((r) => pick.names.has(r.name)), rest = table.filter((r) => !pick.names.has(r.name));
@@ -157,14 +160,15 @@ export async function renderTable(app, session, id) {
     const ticks = Array.from({ length: N }, (_, r) => `<line class="pl-gl" x1="${L - 4}" x2="${W - R + 8}" y1="${y(r + 1)}" y2="${y(r + 1)}"/>${r + 1 === 1 || (r + 1) % 5 === 0 || r + 1 === N ? `<text class="pl-yl" x="${L - 8}" y="${y(r + 1) + 4}">${r + 1}</text>` : ''}`).join('');
     const hits = shown.map((_d, k) => `<rect class="pl-hit${k === day ? ' sel' : ''}" data-k="${k}" x="${x(k) - span / 2}" y="0" width="${span}" height="${H}"/>`).join('');
     const lines = rest.map((r) => `<path class="pl-ln" d="${path(r)}"/>`).join('') + sel.map((r) => `<path class="pl-ln on" style="stroke:${col(r.name)}" d="${path(r)}"/>`).join('');
-    const ends = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(n - 1)}" cy="${y(ur[i][n - 1])}" r="5" style="fill:${col(r.name)}"/><text x="${x(n - 1) + 9}" y="${y(ur[i][n - 1]) + 4}" style="font:700 12px var(--text);fill:${col(r.name)}">${esc(r.name)}</text>`; }).join('');
-    const marks = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(day)}" cy="${y(ur[i][day])}" r="4" style="fill:${col(r.name)}"/>`; }).join('');
+    const ends = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(n - 1)}" cy="${y(ur[i][n - 1])}" r="4" style="fill:${col(r.name)}"/><text x="${x(n - 1) + 8}" y="${y(ur[i][n - 1]) + 4}" class="pl-nm" style="fill:${col(r.name)}">${esc(r.name)}</text>`; }).join('');
+    const hp = table.map((r, i) => `<path class="pl-hp" data-i="${i}" d="${path(r)}"/>`).join('');
+    const marks = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(day)}" cy="${y(ur[i][day])}" r="3.5" style="fill:${col(r.name)}"/>`; }).join('');
     const dls = shown.map((d, k) => `<text class="pl-dl${d === cur ? ' cur' : ''}" x="${x(k)}" y="${H - 3}">${d}</text>`).join('');
     const rows = table.map((r, i) => i).sort((a, b) => ur[a][day] - ur[b][day]).map((i) => { const r = table[i], dl = day ? cr[i][day - 1] - cr[i][day] : 0;
       return `<div class="pl-row ${isMe(session, r.name) ? 'me' : ''}"><span class="pl-rk">${cr[i][day]}</span><span>${esc(r.name)}</span><em class="${dl > 0 ? 'up' : dl < 0 ? 'dn' : ''}">${dl > 0 ? `▲ ${dl}` : dl < 0 ? `▼ ${-dl}` : '–'}</em></div>`; }).join('');
     const allOn = table.every((r) => pick.names.has(r.name));
     return `<div class="pl-chips gut" role="group" aria-label="Mitspieler wählen"><button type="button" class="pl-chip pl-all" style="--c:var(--ink)" data-all="1" aria-pressed="${allOn}" title="Alle Mitspieler anzeigen bzw. zurück zur Standardauswahl"><i></i>Alle</button>${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${esc(r.name)}</button>`).join('')}</div>
-      <div class="pl-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Platzierungsverlauf je Spieltag">${hits}${ticks}${lines}${ends}${marks}${dls}</svg></div>
+      <div class="pl-chart"><svg viewBox="0 0 ${W} ${H}" data-span="${span}" role="img" aria-label="Platzierungsverlauf je Spieltag">${hits}${ticks}${lines}${ends}${marks}${dls}${hp}</svg><div class="pl-tip" hidden></div></div>
       <section class="pl-day"><h3>Spieltag ${shown[day]}${shown[day] === cur ? ' (läuft, vorläufig)' : ''} · Rangliste</h3><div class="pl-grid">${rows}</div></section>
       <div class="gut hint"><span>Oben = Platz 1, Platz nach den bis dahin gesammelten Punkten</span><span>Mitspieler per Chip wählen · Spieltag antippen für dessen Rangliste</span></div>`;
   };
@@ -213,7 +217,7 @@ export async function renderTable(app, session, id) {
   };
   setView(getView());
   toEnd();
-  app.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { setView(b.dataset.v); toEnd(); }));
+  app.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { setView(b.dataset.v); toEnd(); fitPl(); }));
   app.querySelector('.wrap').addEventListener('click', (e) => {
     const b = e.target.closest('[data-sort]'); if (!b) return;
     const key = b.dataset.sort;
@@ -224,6 +228,31 @@ export async function renderTable(app, session, id) {
     wrap.scrollLeft = left;
   });
   $('#round').addEventListener('change', (e) => { location.hash = `#/runde/${e.target.value}`; });
+  // Tooltip: Name und Platz an der Stelle der Linie unter der Maus
+  const kAt = (e) => {
+    const svg = e.target.closest('svg'), box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    const k = Math.round(((e.clientX - box.left) * (vb.width / box.width) - 22) / Number(svg.dataset.span || 1));
+    return Math.min(n - 1, Math.max(0, k));
+  };
+  $('#platzierung').addEventListener('mousemove', (e) => {
+    const sec = e.currentTarget, tip = sec.querySelector('.pl-tip'), hpath = e.target.closest?.('.pl-hp');
+    if (!tip) return;
+    if (!hpath) { tip.hidden = true; return; }
+    const i = Number(hpath.dataset.i), k = kAt(e), box = tip.parentElement.getBoundingClientRect();
+    tip.textContent = `${table[i].name} · Platz ${cr[i][k]} · Spieltag ${shown[k]}`;
+    tip.hidden = false;
+    tip.style.left = `${Math.min(e.clientX - box.left + 12, box.width - tip.offsetWidth - 4)}px`;
+    tip.style.top = `${e.clientY - box.top - 30}px`;
+  });
+  $('#platzierung').addEventListener('mouseleave', (e) => { const tip = e.currentTarget.querySelector('.pl-tip'); if (tip) tip.hidden = true; });
+  // Diagramm in echter Pixelbreite zeichnen, damit die Schrift überall gleich groß bleibt
+  const fitPl = () => {
+    const sec = $('#platzierung'); if (!sec || sec.hidden) return;
+    const w = Math.round(sec.querySelector('.pl-chart')?.clientWidth || sec.clientWidth);
+    if (w && Math.abs(w - pick.w) > 2) { pick.w = w; sec.innerHTML = plHtml(); }
+  };
+  resizeFn = fitPl; window.addEventListener('resize', fitPl);
+  fitPl();
   $('#platzierung').addEventListener('click', (e) => {
     const c = e.target.closest('.pl-chip'), h = e.target.closest('.pl-hit');
     if (c?.dataset.all) {
@@ -231,6 +260,7 @@ export async function renderTable(app, session, id) {
       else pick.names = new Set(table.map((r) => r.name));
     } else if (c) { const nm = c.dataset.n; if (pick.names.has(nm)) pick.names.delete(nm); else pick.names.add(nm); }
     else if (h) pick.day = Number(h.dataset.k);
+    else if (e.target.closest('.pl-hp')) pick.day = kAt(e);
     else return;
     const sec = e.currentTarget, left = sec.querySelector('.pl-chips')?.scrollLeft ?? 0;
     sec.innerHTML = plHtml();
