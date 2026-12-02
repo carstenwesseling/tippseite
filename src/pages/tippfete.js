@@ -1,5 +1,6 @@
 import { getTippfete, getTippfeteCounts, currentMembers, getVote, voteTippfete } from '../db.js';
-import { esc, $, isDenied } from '../util.js';
+import { esc, $, isDenied, downloadBlob } from '../util.js';
+import { buildIcs } from '../ics.js';
 
 /** "2027-01-16" -> Date (lokal, Mitternacht) */
 const parseDay = (d) => { const [y, m, t] = d.split('-').map(Number); return new Date(y, m - 1, t); };
@@ -24,11 +25,16 @@ export async function renderTippfete(app) {
   const datum = day.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   app.innerHTML = `<h1>Nächste Tippfete</h1>
     <div class="tf"><div class="ticket"><div class="main"><div class="eyebrow">Einladung</div><h2>Tippfete</h2>
-      <dl><div><dt>Datum</dt><dd>${esc(datum)}</dd></div>
+      <dl><div><dt>Datum</dt><dd>${esc(datum)}</dd>${days >= 0 ? '<button type="button" class="tf-ics" id="tf-ics">In Kalender übernehmen</button>' : ''}</div>
       ${t.uhrzeit ? `<div><dt>Uhrzeit</dt><dd>${esc(t.uhrzeit)} Uhr</dd></div>` : ''}
       ${t.ort ? `<div><dt>Ort</dt><dd>${esc(t.ort)}</dd></div>` : ''}</dl></div>
       <div class="stub"><span>${stub[0]}</span><b>${stub[1]}</b><span>${stub[2]}</span></div></div></div>
     <div class="tf" id="poll"></div>`;
+  // Termin als .ics-Datei: lässt sich in jeden Kalender (Handy, Outlook, Google) übernehmen
+  $('#tf-ics')?.addEventListener('click', () => {
+    const ics = buildIcs({ datum: t.datum, uhrzeit: t.uhrzeit, ort: t.ort, url: `${location.origin}/#/tippfete` });
+    downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), `Tippfete-${t.datum}.ics`);
+  });
   await renderPoll(days >= 0);
 }
 
