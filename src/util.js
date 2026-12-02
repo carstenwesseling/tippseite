@@ -19,6 +19,31 @@ export async function withBusy(btn, fn, onError = () => {}) {
   try { await fn(); } catch (e) { console.error(e); onError(e); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
 }
 
+// Attribute, an denen sich ein Element nach dem Neuzeichnen wiedererkennen lässt (nächstes Element mit einem davon).
+const FOCUS_ATTRS = ['id', 'data-sort', 'data-v', 'data-n', 'data-k', 'data-dir', 'data-all', 'href', 'aria-label'];
+
+/**
+ * Merkt sich das fokussierte Element unter `root` als Selektor, damit es nach dem Neuzeichnen (innerHTML) wieder
+ * fokussiert werden kann (`restoreFocus`). null, wenn der Fokus nicht in `root` liegt.
+ */
+export function focusKey(root) {
+  const el = document.activeElement;
+  if (!el || el === document.body || !root.contains(el)) return null;
+  for (let a = el; a && a !== root; a = a.parentElement) {
+    const attr = FOCUS_ATTRS.find((x) => a.hasAttribute(x));
+    if (!attr) continue;
+    const sel = attr === 'id' ? `#${CSS.escape(a.id)}` : `${a.tagName.toLowerCase()}[${attr}="${CSS.escape(a.getAttribute(attr))}"]`;
+    return a === el ? sel : `${sel} ${el.tagName.toLowerCase()}`;
+  }
+  return null;
+}
+
+/** Fokussiert das per `focusKey` gemerkte Element wieder, ohne zu scrollen. */
+export function restoreFocus(root, key) {
+  if (!key) return;
+  try { root.querySelector(key)?.focus({ preventScroll: true }); } catch { /* ungültiger Selektor */ }
+}
+
 /** Datei zum Herunterladen anbieten. */
 export function downloadBlob(blob, name) {
   const a = document.createElement('a');

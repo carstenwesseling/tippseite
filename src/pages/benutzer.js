@@ -1,14 +1,14 @@
 // Verwaltung, Reiter "Benutzer": ein zusätzlicher Admin neben dem Besitzer (Anmeldung mit Name + 4-stelliger PIN). Nur für den Besitzer.
 import { getDelegate, saveDelegate, removeDelegate } from '../db.js';
 import { createDelegateAccount } from '../firebase.js';
-import { adminGate, adminNav } from './admin.js';
+import { adminGate, adminNav } from './adminshell.js';
 import { esc, $ } from '../util.js';
 
 export async function renderBenutzer(app, session, flash = '') {
   if (!adminGate(app, session)) return;
-  if (!session.isOwner) { app.innerHTML = `${adminNav('benutzer')}<div class="msg err">Nur der Besitzer verwaltet die Benutzer.</div>`; return; }
+  if (!session.isOwner) { app.innerHTML = `${adminNav('benutzer', session)}<div class="msg err">Nur der Besitzer verwaltet die Benutzer.</div>`; return; }
   const d = await getDelegate().catch(() => null);
-  app.innerHTML = `${adminNav('benutzer')}${flash}
+  app.innerHTML = `${adminNav('benutzer', session)}${flash}
     <div class="card"><h3>Weiterer Admin</h3>
       <p class="muted">Zusätzlich zu dir (Besitzer) kann ein Admin hinterlegt werden. Er darf Excel-Dateien hochladen, Mitglieder hinzufügen,
         eine Tipprunde eröffnen und die Daten unter „Tippfete“ ändern, aber keine Benutzer verwalten und nicht alle Daten löschen.

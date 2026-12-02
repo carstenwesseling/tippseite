@@ -93,7 +93,21 @@ export function currentSpieltag(matches, now = Date.now()) {
 /** Saison beendet: alle Spiele haben einen Endstand (dann ändern sich die Ergebnisse nicht mehr). */
 export const seasonOver = (matches) => Array.isArray(matches) && matches.length > 0 && matches.every((m) => m.finished);
 
-/** Soll die Seite jede Minute aktualisieren? Bei laufendem Spieltag oder wenn in der nächsten Stunde ein Spiel beginnt. */
+/**
+ * Spieltage, die gerade live abgefragt werden sollen: Spiele, die nicht beendet sind und schon laufen oder
+ * innerhalb der nächsten Stunde beginnen.
+ */
+export function liveSpieltage(matches, now = Date.now()) {
+  return [...new Set(matches.filter((m) => !m.finished && m.kickoff != null && m.kickoff - now <= 3600e3).map((m) => m.spieltag))].sort((a, b) => a - b);
+}
+
+/** Ersetzt in den Spielen der Saison die Spiele eines Spieltags durch aktuelle Daten. */
+export function mergeSpieltag(matches, spieltag, fresh) {
+  if (!fresh?.length) return matches;
+  return [...matches.filter((m) => m.spieltag !== spieltag), ...fresh];
+}
+
+/** Soll die Seite regelmäßig aktualisieren? Bei laufendem Spieltag oder wenn in der nächsten Stunde ein Spiel beginnt. */
 export function needsPolling(matches, now = Date.now()) {
   if (currentSpieltag(matches, now) !== null) return true;
   return matches.some((m) => !m.finished && m.kickoff != null && m.kickoff > now && m.kickoff - now <= 3600e3);
@@ -103,6 +117,20 @@ export async function fetchSeason(jahr, liga = 'bl1') {
   const res = await fetch(`${BASE}/${liga}/${jahr}`);
   if (!res.ok) throw new Error(`OpenLigaDB: HTTP ${res.status}`);
   return mapMatches(await res.json());
+}
+
+/** Spiele eines Spieltags (klein, ~8 KB statt ~380 KB für die Saison). */
+export async function fetchSpieltag(jahr, spieltag, liga = 'bl1') {
+  const res = await fetch(`${BASE}/${liga}/${jahr}/${spieltag}`);
+  if (!res.ok) throw new Error(`OpenLigaDB: HTTP ${res.status}`);
+  return mapMatches(await res.json());
+}
+
+/** Zeitpunkt der letzten Änderung eines Spieltags bei OpenLigaDB (Text, ~25 Bytes): billige Prüfung vor dem Laden. */
+export async function fetchLastChange(jahr, spieltag, liga = 'bl1') {
+  const res = await fetch(`${BASE.replace('getmatchdata', 'getlastchangedate')}/${liga}/${jahr}/${spieltag}`);
+  if (!res.ok) throw new Error(`OpenLigaDB: HTTP ${res.status}`);
+  return String(await res.json());
 }
 
 /** Aktuelle Bundesliga-Vereine der Saison (offizielle Namen). Wirft bei Fehler. */

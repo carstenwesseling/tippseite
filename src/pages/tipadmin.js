@@ -3,7 +3,7 @@ import {
   listTippers, listTipperMails, listMembers, tippingRoundPlayers, saveTippers, unlockTips, tipperId, listRoundIndex, getRound, ensureMembers,
   getTipping, openTipping, setTippingOpen, listTips, deleteTipping, tippingToRound, syncTippingKickoffs,
 } from '../db.js';
-import { adminGate, adminNav } from './admin.js';
+import { adminGate, adminNav } from './adminshell.js';
 import { normName } from '../halbserie.js';
 import { tipStatus, firstKickoff } from '../tipstatus.js';
 import { esc, $, isDenied, EMAIL_RE, currentSeasonYear, withBusy } from '../util.js';
@@ -60,7 +60,6 @@ async function renderMembersInner(host) {
   function draw() {
     rows.sort(byName);
     list.innerHTML = rows.map((m, i) => {
-      const n = tipCount.get(m.id);
       const badge = !m.stored && !m.aktuell ? '<span class="badge new">neu</span>' : m.aktuell ? '<span class="badge">tippt aktuell mit</span>' : '<span class="badge old">früher</span>';
       const lock = lockedTips.has(m.id) ? '<span class="badge">abgeschickt</span>' : '';
       const st = statusOf(m);
@@ -206,7 +205,7 @@ export async function renderTipping(host, onChange) {
 /** Reiter "Tippen" der Verwaltung. */
 export async function renderTipAdmin(app, session) {
   if (!adminGate(app, session)) return;
-  app.innerHTML = `${adminNav('tippen')}<div id="tipping"></div><div id="tippers"></div>`;
+  app.innerHTML = `${adminNav('tippen', session)}<div id="tipping"></div><div id="tippers"></div>`;
   const showTipping = () => renderTipping($('#tipping'), () => { showTipping(); renderTipMembers($('#tippers')); });
   showTipping();
   renderTipMembers($('#tippers'));

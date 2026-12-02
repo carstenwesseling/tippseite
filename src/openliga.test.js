@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { berlinMs, seasonOver, mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
+import { berlinMs, seasonOver, liveSpieltage, mergeSpieltag, mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
 
 const H = 3600e3;
 const NOW = Date.parse('2026-11-22T16:00:00Z');
@@ -27,7 +27,7 @@ describe('Spieltag-Zustand', () => {
   it('höchster laufender Spieltag, wenn mehrere offen sind', () => {
     expect(currentSpieltag([m(3, -3), m(3, 1), m(4, -1), m(4, 5)], NOW)).toBe(4);
   });
-  it('Aktualisierung jede Minute nur bei laufendem Spieltag oder kurz vor Anstoß', () => {
+  it('regelmäßige Aktualisierung nur bei laufendem Spieltag oder kurz vor Anstoß', () => {
     expect(needsPolling([m(1, -1), m(1, 2)], NOW)).toBe(true);
     expect(needsPolling([m(2, 0.5)], NOW)).toBe(true);
     expect(needsPolling([m(2, 10)], NOW)).toBe(false);
@@ -80,5 +80,23 @@ describe('seasonOver', () => {
     expect(seasonOver([{ finished: true }, { finished: false }])).toBe(false);
     expect(seasonOver([])).toBe(false);
     expect(seasonOver(null)).toBe(false);
+  });
+});
+
+describe('Live-Abfrage je Spieltag', () => {
+  const now = Date.parse('2026-12-05T15:00:00Z');
+  const m = (spieltag, kickoff, finished = false) => ({ key: `${spieltag}-${kickoff}`, spieltag, kickoff: Date.parse(kickoff), finished });
+  it('liveSpieltage: laufende und bald beginnende, nicht beendete Spiele', () => {
+    const ms = [m(13, '2026-12-05T14:30:00Z'), m(13, '2026-12-05T14:30:00Z', true), m(14, '2026-12-05T15:45:00Z'), m(15, '2026-12-12T14:30:00Z'), m(12, '2026-11-28T14:30:00Z', true)];
+    expect(liveSpieltage(ms, now)).toEqual([13, 14]);
+    expect(liveSpieltage([m(13, '2026-12-05T14:30:00Z', true)], now)).toEqual([]);
+  });
+  it('mergeSpieltag ersetzt nur den Spieltag', () => {
+    const ms = [{ key: 'a', spieltag: 13, h: null }, { key: 'b', spieltag: 14, h: null }];
+    const r = mergeSpieltag(ms, 13, [{ key: 'a', spieltag: 13, h: 2 }]);
+    expect(r).toHaveLength(2);
+    expect(r.find((x) => x.key === 'a').h).toBe(2);
+    expect(r.find((x) => x.key === 'b')).toBe(ms[1]);
+    expect(mergeSpieltag(ms, 13, [])).toBe(ms); // leere Antwort: nichts verwerfen
   });
 });

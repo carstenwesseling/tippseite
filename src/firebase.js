@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged,
+  getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged,
 } from 'firebase/auth';
 
 const env = import.meta.env;
@@ -24,6 +24,9 @@ if (db && env.DEV && env.VITE_FIRESTORE_EMULATOR) {
   connectFirestoreEmulator(db, host, Number(port));
 }
 export const auth = app ? getAuth(app) : null;
+// Nur lokal: VITE_AUTH_EMULATOR=http://127.0.0.1:9099 nutzt den Auth-Emulator (z. B. Anmeldung des zusätzlichen Admins per PIN).
+const authEmulator = (a) => { if (a && env.DEV && env.VITE_AUTH_EMULATOR) connectAuthEmulator(a, env.VITE_AUTH_EMULATOR, { disableWarnings: true }); };
+authEmulator(auth);
 
 // Nur ein Anmelde-Popup gleichzeitig: Doppelklicks lösen sonst auth/cancelled-popup-request aus.
 let pending = null;
@@ -64,6 +67,7 @@ export async function createDelegateAccount(name, pin) {
   const { email, password } = delegateCreds(name, pin);
   const second = initializeApp(config, `second-${Date.now()}`);
   const a = getAuth(second);
+  authEmulator(a);
   try { await createUserWithEmailAndPassword(a, email, password); }
   catch (e) { if (e.code !== 'auth/email-already-in-use') throw e; }
   await signOut(a);
