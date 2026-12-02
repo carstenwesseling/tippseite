@@ -5,7 +5,7 @@ import { computeOverview, rowOfMember } from '../overview.js';
 import { roundCode, roundLabel, normName } from '../halbserie.js';
 import { adminGate, adminNav } from './admin.js';
 import { pointsCardHtml } from './punkte.js';
-import { esc, $ } from '../util.js';
+import { esc, $, sortTh, withBusy } from '../util.js';
 
 const memberHref = (m) => `#/admin/mitglied/${encodeURIComponent(m.id)}`;
 
@@ -26,7 +26,7 @@ export async function renderMembers(app, session, flash = '') {
     ${flash}
     <div class="card"><h3>Mitglieder (${members.length})</h3>
       <div class="row">
-        <input id="newname" placeholder="Neues Mitglied, z. B. Meier,H." />
+        <input id="newname" placeholder="Neues Mitglied, z. B. Meier,H." aria-label="Name des neuen Mitglieds" />
         <button id="add">Hinzufügen</button>
       </div>
       <div class="muted">Neue Namen aus Excel-Uploads werden automatisch ergänzt. Zelle = Punkte (Rang) in der Halbserie.</div>
@@ -44,7 +44,7 @@ export async function renderMembers(app, session, flash = '') {
       const c = typeof va === 'string' ? va.localeCompare(vb, 'de') : va - vb;
       return (c || a.m.name.localeCompare(b.m.name, 'de')) * (c ? sort.dir : 1);
     });
-    const th = (key, html, title = '') => `<th class="sortable" data-sort="${key}" title="${esc(title)}">${html}${sort.key === String(key) ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+    const th = (key, html, title = '') => sortTh({ key: String(key), label: html, title, on: String(sort.key) === String(key), asc: sort.dir > 0 });
     $('#matwrap').innerHTML = `<div class="scroll"><table class="mat">
       <thead><tr>${th('name', 'Name')}${overview.map((o, i) => th(i, esc(roundCode(o.round)), roundLabel(o.round))).join('')}
         ${th('count', 'Halbserien')}${th('sum', 'Punkte gesamt')}</tr></thead>
@@ -63,14 +63,18 @@ export async function renderMembers(app, session, flash = '') {
   };
   if (members.length) drawTable();
 
-  $('#add').addEventListener('click', async () => {
+  const add = () => {
     const name = $('#newname').value.trim();
     if (!name) return;
-    const added = await ensureMembers([name]);
-    renderMembers(app, session, added.length
-      ? `<div class="msg ok">„${esc(name)}“ hinzugefügt.</div>`
-      : `<div class="msg warn">„${esc(name)}“ gibt es schon.</div>`);
-  });
+    withBusy($('#add'), async () => {
+      const added = await ensureMembers([name]);
+      renderMembers(app, session, added.length
+        ? `<div class="msg ok">„${esc(name)}“ hinzugefügt.</div>`
+        : `<div class="msg warn">„${esc(name)}“ gibt es schon.</div>`);
+    }, (e) => renderMembers(app, session, `<div class="msg err" role="alert">Hinzufügen fehlgeschlagen: ${esc(e.message)}</div>`));
+  };
+  $('#add').addEventListener('click', add);
+  $('#newname').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
 }
 
 /** Punkteübersicht eines Mitglieds über alle getippten Halbserien + Stammdaten bearbeiten. */
@@ -96,19 +100,21 @@ export async function renderMember(app, session, id, flash = '') {
         Löschen entfernt nur den Mitgliedseintrag, nicht die Tipps in den Halbserien (beim nächsten Upload wird der Name wieder angelegt).</div>
     </div>`;
 
-  $('#msave').addEventListener('click', async () => {
+  const fail = (what) => (e) => renderMember(app, session, id, `<div class="msg err" role="alert">${what} fehlgeschlagen: ${esc(e.message)}</div>`);
+  $('#msave').addEventListener('click', () => {
     const name = $('#mname').value.trim();
     if (!name) return;
     const aliases = $('#maliases').value.split('\n').map((s) => s.trim()).filter(Boolean);
     if (normName(name) !== normName(m.name)) aliases.push(m.name);
     const seen = new Set([normName(name)]);
     const clean = aliases.filter((a) => !seen.has(normName(a)) && seen.add(normName(a)));
-    await saveMember(id, { name, aliases: clean });
-    renderMember(app, session, id, '<div class="msg ok">Gespeichert.</div>');
+    withBusy($('#msave'), async () => {
+      await saveMember(id, { name, aliases: clean });
+      renderMember(app, session, id, '<div class="msg ok">Gespeichert.</div>');
+    }, fail('Speichern'));
   });
-  $('#mdel').addEventListener('click', async () => {
+  $('#mdel').addEventListener('click', () => {
     if (!confirm(`Mitglied „${m.name}“ wirklich löschen?`)) return;
-    await deleteMember(id);
-    location.hash = '#/admin/mitglieder';
+    withBusy($('#mdel'), async () => { await deleteMember(id); location.hash = '#/admin/mitglieder'; }, fail('Löschen'));
   });
 }

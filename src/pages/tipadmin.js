@@ -6,12 +6,10 @@ import {
 import { adminGate, adminNav } from './admin.js';
 import { normName } from '../halbserie.js';
 import { tipStatus, firstKickoff } from '../tipstatus.js';
-import { esc, $ } from '../util.js';
+import { esc, $, isDenied, EMAIL_RE, currentSeasonYear, withBusy } from '../util.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'de');
-const EMAIL = /^\S+@\S+\.\S+$/;
-
-const deniedMsg = (e) => /permission/i.test(e?.code + ' ' + e?.message)
+const deniedMsg = (e) => isDenied(e)
   ? 'Keine Berechtigung. Die Firestore-Regeln sind vermutlich noch nicht eingespielt: npx firebase-tools deploy --only firestore:rules'
   : e.message;
 
@@ -139,7 +137,7 @@ async function renderMembersInner(host) {
   $('#m-none').onclick = () => { rows.forEach((m) => { m.aktiv = false; }); draw(); };
   $('#m-save').addEventListener('click', async () => {
     syncMails();
-    const bad = rows.find((m) => m.aktiv && m.sendExcel && !EMAIL.test(m.email.trim()));
+    const bad = rows.find((m) => m.aktiv && m.sendExcel && !EMAIL_RE.test(m.email.trim()));
     if (bad) { say(`Für ${bad.name} fehlt eine gültige E-Mail-Adresse (oder „Excel per Mail“ abwählen).`, true); return; }
     $('#m-save').disabled = true; say('Speichere …');
     try {
@@ -158,8 +156,7 @@ export async function renderTipping(host, onChange) {
     host.innerHTML = `<div class="card"><h3>Tipprunde</h3><div class="msg err">${esc(deniedMsg(e))}</div></div>`;
     return;
   }
-  const now = new Date();
-  const thisYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  const thisYear = currentSeasonYear();
   const title = (typ, jahr) => `${typ === 'hin' ? 'Hinrunde' : 'Rückrunde'} ${String(jahr).slice(2)}/${String(+jahr + 1).slice(2)}`;
 
   if (!t) {
@@ -193,15 +190,16 @@ export async function renderTipping(host, onChange) {
     <div class="row"><button class="primary" id="t-round" ${tips.length ? '' : 'disabled'}>Als Halbserie speichern</button>
       <button id="t-drop">Tipprunde verwerfen</button><span id="t-msg" class="muted" role="status"></span></div>
     <p class="muted">„Als Halbserie speichern“ beendet die Tipprunde: alle abgeschickten Tipps werden zur Halbserie mit Tabelle.</p></div>`;
-  $('#t-toggle').addEventListener('click', async () => { await setTippingOpen(!t.open); onChange(); });
+  const fail = (e) => { $('#t-msg').textContent = `Fehlgeschlagen: ${e.message}`; };
+  $('#t-toggle').addEventListener('click', () => withBusy($('#t-toggle'), async () => { await setTippingOpen(!t.open); onChange(); }, fail));
   $('#t-round').addEventListener('click', async () => {
     if (!confirm(`„${t.title}“ als Halbserie speichern? Die Tipprunde wird dabei beendet.`)) return;
     $('#t-msg').textContent = 'Speichere …';
-    try { const id = await tippingToRound(t); location.hash = `#/runde/${id}`; } catch (e) { $('#t-msg').textContent = e.message; }
+    withBusy($('#t-round'), async () => { const id = await tippingToRound(t); location.hash = `#/runde/${id}`; }, fail);
   });
   $('#t-drop').addEventListener('click', async () => {
     if (!confirm('Tipprunde samt aller abgeschickten Tipps wirklich verwerfen?')) return;
-    await deleteTipping(); onChange();
+    withBusy($('#t-drop'), async () => { await deleteTipping(); onChange(); }, fail);
   });
 }
 

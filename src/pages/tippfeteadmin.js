@@ -2,7 +2,7 @@
 import { getTippfete, saveTippfete, listVotes, resetVotes, currentMembers } from '../db.js';
 import { normName } from '../halbserie.js';
 import { adminGate, adminNav } from './admin.js';
-import { esc, $ } from '../util.js';
+import { esc, $, isDenied } from '../util.js';
 
 export async function renderTippfeteAdmin(app, session, flash = '') {
   if (!adminGate(app, session)) return;
@@ -40,8 +40,7 @@ export async function renderTippfeteAdmin(app, session, flash = '') {
       await saveTippfete({ datum, uhrzeit, ort });
       renderTippfeteAdmin(app, session, '<div class="msg ok">Gespeichert.</div>');
     } catch (e) {
-      const denied = /permission/i.test(`${e?.code} ${e?.message}`);
-      $('#tf-msg').innerHTML = `<span class="msg err">${denied ? 'Keine Berechtigung: Die Firestore-Regeln (Bereich „settings“) müssen deployt sein.' : esc(e.message)}</span>`;
+      $('#tf-msg').innerHTML = `<span class="msg err">${isDenied(e) ? 'Keine Berechtigung: Die Firestore-Regeln (Bereich „settings“) müssen deployt sein.' : esc(e.message)}</span>`;
       $('#tf-save').disabled = false;
     }
   });

@@ -1,6 +1,6 @@
 import { getRound, getSeasonMatches, listRoundIndex } from '../db.js';
 import { buildTable } from '../scoring.js';
-import { esc, $ } from '../util.js';
+import { esc, $, sortTh } from '../util.js';
 import { roundLabel, compareRounds } from '../halbserie.js';
 import { matchState, currentSpieltag, needsPolling } from '../openliga.js';
 import { hasTips, spieleHref } from './spiele.js';
@@ -120,10 +120,7 @@ export async function renderTable(app, session, id) {
       return sign * c || b.total - a.total || a.name.localeCompare(b.name, 'de');
     });
   };
-  const th = (key, label, cls) => {
-    const on = sort.key === key;
-    return `<th class="${cls}" data-sort="${key}" aria-sort="${on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sortb" data-sort="${key}">${label}<span class="arr" aria-hidden="true">${on ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span></button></th>`;
-  };
+  const th = (key, label, cls) => sortTh({ key, label, cls, on: sort.key === key, asc: sort.dir === 'asc' });
   const tableHtml = () => `<table><thead><tr>${th('rank', '#', 'c1')}${th('name', 'Name', 'c2')}${shown.map((d) => th(`d${d}`, d, `day${d === cur ? ' cur' : ''}`)).join('')}
     ${th('zwei', '2er', 'stat sep')}${th('eins', '1er', 'stat')}${th('total', 'Pkt', 'ct')}</tr></thead><tbody>${sortedRows().map((r) => `
     <tr class="${r.rank <= 3 ? 'top' : ''} ${isMe(session, r.name) ? 'me' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2">${tipsOf(r.name) ? `<a class="nl" href="${spieleHref(id, r.name, 'alle')}" title="Alle getippten Spieltage von ${esc(r.name)}">${esc(r.name)}</a>` : esc(r.name)}</td>
