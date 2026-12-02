@@ -1,15 +1,25 @@
 // Verwaltung, Reiter „Halbserien & Upload“: vorhandene Halbserien, Excel-/Chronik-Upload, PDF und Werkzeuge.
 import { parseChronik } from '../chronik.js';
-import { getRound, deleteRound, deleteAllData, listRounds, syncRoundIndex, getSeasonMatches } from '../db.js';
+import { getRound, deleteRound, deleteAllData, listRounds, syncRoundIndex, getSeasonMatches, setRoundEnd, saveRoundSummary } from '../db.js';
 import { roundCode, roundLabel, sameHalbserie, seasonShort } from '../halbserie.js';
 import { buildTable } from '../scoring.js';
 import { resolveResults } from './table.js';
 import { buildTablePdf } from '../pdf.js';
 import { esc, $, currentSeasonYear, downloadBlob, withBusy } from '../util.js';
-import { backfillSummaries } from '../overview.js';
+import { backfillSummaries, computeSummary } from '../overview.js';
 import { adminGate, adminNav } from './adminshell.js';
 import { excelUploadFlow } from './admin-upload.js';
 import { chronikFlow } from './admin-chronik.js';
+
+/**
+ * Halbserie vorzeitig beenden: bei laufenden Halbserien (noch keine fertige Tabelle oder offene Nachholspiele) „Beenden …“,
+ * bei beendeten der letzte gewertete Spieltag und „Wieder öffnen“. Chronik-Halbserien sind immer abgeschlossen.
+ */
+const endControls = (r) => {
+  if (r.endDay) return `<span class="muted">beendet nach Spieltag ${esc(r.endDay)}</span><button data-reopen="${esc(r.id)}">Wieder öffnen</button>`;
+  if (r.kind === 'chronik' || (r.summary && !r.summaryOpen?.length)) return '';
+  return `<button data-end="${esc(r.id)}">Beenden …</button>`;
+};
 
 export async function renderAdmin(app, session, flash = '') {
   if (!adminGate(app, session)) return;
@@ -37,7 +47,7 @@ export async function renderAdmin(app, session, flash = '') {
     </div>
     <div class="card"><h3>Vorhandene Halbserien</h3>
       ${rounds.map((r) => `<div class="row${r.liga === 2 ? ' liga2' : ''}"><a href="#/runde/${esc(r.id)}">${esc(roundLabel(r))} · ${r.playerCount} Mitspieler</a>
-        <button data-del="${esc(r.id)}">Löschen</button></div>`).join('') || '<span class="muted">Keine</span>'}
+        ${endControls(r)}<button data-del="${esc(r.id)}">Löschen</button></div><div class="endbox" data-endbox="${esc(r.id)}" hidden></div>`).join('') || '<span class="muted">Keine</span>'}
       <div class="row"><button id="refresh">Ergebnisse von OpenLigaDB jetzt aktualisieren</button><span id="refmsg" class="muted" role="status"></span></div>
       <div class="row"><button id="summ" title="Speichert die Tabellen abgeschlossener Halbserien, damit die Bestenliste schnell lädt.">Tabellen für die Bestenliste berechnen</button><span id="summmsg" class="muted" role="status"></span></div>
     </div>
@@ -80,6 +90,41 @@ export async function renderAdmin(app, session, flash = '') {
     }
     await excelUploadFlow(files, ctx);
   });
+
+  // Halbserie vorzeitig beenden: letzten gewerteten Spieltag wählen (vorbelegt mit dem zuletzt abgeschlossenen)
+  const endFail = (e) => renderAdmin(app, session, `<div class="msg err" role="alert">Fehlgeschlagen: ${esc(e.message)}</div>`);
+  app.querySelectorAll('[data-end]').forEach((b) => b.addEventListener('click', () => withBusy(b, async () => {
+    const meta = rounds.find((r) => r.id === b.dataset.end);
+    const box = app.querySelector(`[data-endbox="${CSS.escape(meta.id)}"]`);
+    const [round, api] = await Promise.all([getRound(meta.id), getSeasonMatches(meta.jahr, { canWrite: true }).catch(() => null)]);
+    const { spieltage, doneDays } = resolveResults(round, api?.matches);
+    if (!spieltage.length) throw new Error('Für diese Halbserie sind keine Spieltage bekannt.');
+    const def = doneDays.length ? Math.max(...doneDays) : spieltage[0];
+    box.innerHTML = `<div class="card"><h4>${esc(roundLabel(meta))} beenden</h4>
+      <div class="row"><label>Letzter gewerteter Spieltag <select data-endday>${spieltage.map((d) => `<option value="${d}"${d === def ? ' selected' : ''}>${d}${doneDays.includes(d) ? '' : ' (noch nicht vollständig gespielt)'}</option>`).join('')}</select></label></div>
+      <p class="muted">Spieltage danach zählen nicht mehr, beendete Spiele des gewählten Spieltags schon. Die Tabelle wird gespeichert und erscheint in der Bestenliste.
+        Mit „Wieder öffnen“ lässt sich das rückgängig machen.</p>
+      <div class="row"><button class="primary" data-endgo>Halbserie beenden</button><button data-endcancel>Abbrechen</button><span class="muted" role="status" data-endmsg></span></div></div>`;
+    box.hidden = false;
+    box.querySelector('[data-endcancel]').addEventListener('click', () => { box.hidden = true; box.innerHTML = ''; });
+    const go = box.querySelector('[data-endgo]');
+    go.addEventListener('click', () => withBusy(go, async () => {
+      const day = Number(box.querySelector('[data-endday]').value);
+      box.querySelector('[data-endmsg]').textContent = 'Speichere …';
+      await setRoundEnd(meta.id, day);
+      const s = await computeSummary({ ...meta, endDay: day }, { canWrite: true });
+      if (s) await saveRoundSummary(meta.id, s.rows, s.openKeys);
+      renderAdmin(app, session, `<div class="msg ok">${esc(roundLabel(meta))} ist nach Spieltag ${day} beendet. ${s ? 'Die Tabelle ist für die Bestenliste gespeichert.' : ''}</div>`);
+    }, endFail));
+  }, endFail)));
+  app.querySelectorAll('[data-reopen]').forEach((b) => b.addEventListener('click', () => {
+    const meta = rounds.find((r) => r.id === b.dataset.reopen);
+    if (!confirm(`${roundLabel(meta)} wieder öffnen? Danach zählen wieder alle Spieltage.`)) return;
+    withBusy(b, async () => {
+      await setRoundEnd(meta.id, null);
+      renderAdmin(app, session, `<div class="msg ok">${esc(roundLabel(meta))} ist wieder geöffnet; alle Spieltage zählen.</div>`);
+    }, endFail);
+  }));
 
   app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
     if (!confirm('Halbserie wirklich löschen?')) return;

@@ -117,6 +117,17 @@ export async function saveRoundSummary(id, rows, openKeys = []) {
   });
 }
 
+/**
+ * Nur Admins: Halbserie vorzeitig beenden (`endDay` = letzter gewerteter Spieltag) oder mit `null` wieder öffnen.
+ * Die gespeicherte Tabelle wird verworfen und muss danach neu berechnet werden.
+ */
+export async function setRoundEnd(id, endDay) {
+  clearCache();
+  await updateDoc(doc(db, 'rounds', id), {
+    endDay: endDay ?? deleteField(), endedAt: endDay ? Date.now() : deleteField(), summary: deleteField(), summaryOpen: deleteField(),
+  });
+}
+
 async function writePlayers(roundId, players) {
   for (let i = 0; i < players.length; i += 400) {
     const batch = writeBatch(db);

@@ -6,14 +6,42 @@ import { matchState, currentSpieltag, needsPolling, liveSpieltage, mergeSpieltag
 import { hasTips, spieleHref } from './spiele.js';
 
 /** Ergebnisse + Spieltage einer Halbserie aus API-Spielen ableiten (Fallback: Ergebnisse aus der Excel-Datei). */
+/** Von der Verwaltung festgelegter letzter gewerteter Spieltag (Halbserie vorzeitig beendet) oder null. */
+export const endDayOf = (round) => (Number.isInteger(round?.endDay) && round.endDay > 0 ? round.endDay : null);
+
 /**
  * Ergebnisse einer Halbserie aus OpenLigaDB (sonst Chronik bzw. Excel-Fallback).
- * `complete`: alle Spieltage abgeschlossen (Nachholspiele halten nicht auf); `openKeys`: noch erwartete, unbeendete Spiele.
+ * `complete`: alle Spieltage abgeschlossen (Nachholspiele halten nicht auf); `openKeys`: noch erwartete, unbeendete Spiele;
+ * `doneDays`: abgeschlossene Spieltage.
  * `completeDaysOnly` (Bestenliste): nur Ergebnisse abgeschlossener Spieltage; ein Nachholspiel zählt, sobald es beendet ist.
+ * Hat die Verwaltung die Halbserie beendet (`endDay`), zählen nur die Spieltage bis dahin – mit allen beendeten Spielen,
+ * auch wenn der letzte Spieltag nicht vollständig gespielt ist – und die Halbserie gilt als abgeschlossen.
  */
-export function resolveResults(round, apiMatches, { live = false, completeDaysOnly = false, now = Date.now() } = {}) {
+export function resolveResults(round, apiMatches, opts = {}) {
+  const out = resolveAll(round, apiMatches, opts);
+  const end = endDayOf(round);
+  if (end === null) return out;
+  const keep = (d) => d <= end;
+  const matches = out.matches.filter((m) => keep(m.spieltag));
+  // Bestenliste (OpenLigaDB): alle beendeten Spiele der gewerteten Spieltage, auch wenn der letzte nicht vollständig ist
+  const results = opts.completeDaysOnly && matches.length
+    ? matches.filter((m) => m.finished).map((m) => ({ key: m.key, spieltag: m.spieltag, h: m.h, g: m.g }))
+    : out.results.filter((r) => keep(r.spieltag));
+  return {
+    ...out,
+    spieltage: out.spieltage.filter(keep),
+    results,
+    matches,
+    complete: true,
+    openKeys: out.openKeys.filter((k) => matches.some((m) => m.key === k)),
+    doneDays: out.doneDays.filter(keep),
+    endDay: end,
+  };
+}
+
+function resolveAll(round, apiMatches, { live = false, completeDaysOnly = false, now = Date.now() } = {}) {
   if (round.kind === 'chronik') { // Punkte je Spieltag stehen direkt bei den Spielern
-    return { source: 'Chronik (Punkte je Spieltag)', spieltage: round.spieltage ?? [], results: [], matches: [], complete: true, openKeys: [] };
+    return { source: 'Chronik (Punkte je Spieltag)', spieltage: round.spieltage ?? [], results: [], matches: [], complete: true, openKeys: [], doneDays: round.spieltage ?? [] };
   }
   const byKey = new Map((apiMatches ?? []).map((m) => [m.key, m]));
   const inRound = round.order.map((o) => byKey.get(o.key)).filter(Boolean);
@@ -33,6 +61,7 @@ export function resolveResults(round, apiMatches, { live = false, completeDaysOn
     for (const m of inRound) byDay.set(m.spieltag, [...(byDay.get(m.spieltag) ?? []), m]);
     const doneDays = new Set([...byDay].filter(([, ms]) => dayComplete(ms, now)).map(([d]) => d));
     out.complete = out.spieltage.every((d) => doneDays.has(d));
+    out.doneDays = out.spieltage.filter((d) => doneDays.has(d));
     out.openKeys = inRound.filter((m) => !m.finished && !isCancelled(m, now)).map((m) => m.key);
     // Bestenliste: erst nach einem abgeschlossenen Spieltag aktualisieren (Nachholspiele zählen, sobald sie beendet sind)
     if (completeDaysOnly) out.results = out.results.filter((r) => doneDays.has(r.spieltag));
@@ -46,6 +75,7 @@ export function resolveResults(round, apiMatches, { live = false, completeDaysOn
     matches: [],
     complete: true,
     openKeys: [],
+    doneDays: blocks,
   };
 }
 
@@ -115,6 +145,7 @@ export async function renderTable(app, session, id) {
     : lastPlayed
     ? `Stand ${stand} · ${results.length} Spiele · Spieltag ${lastPlayed} von ${Math.max(...spieltage)}${cur !== null ? ` · Spieltag ${cur} läuft${liveCount ? ` (${liveCount} live)` : ''}` : ''}`
     : `Stand ${stand} · noch keine Ergebnisse`;
+  const endNote = endDayOf(round) ? ` · beendet nach Spieltag ${endDayOf(round)}` : '';
 
   const options = [...(rounds.length ? rounds : [round])].sort(compareRounds).map((r) => `<option value="${esc(r.id)}"${r.id === id ? ' selected' : ''}>${esc(roundLabel(r))}</option>`).join('');
 
@@ -193,7 +224,7 @@ export async function renderTable(app, session, id) {
     <div class="gut head">
       <div class="hl">
         <label class="title"><select id="round" aria-label="Halbserie wählen">${options}</select></label>
-        <div class="meta">${esc(meta)}</div>
+        <div class="meta">${esc(meta + endNote)}</div>
       </div>
       <div class="seg" role="group" aria-label="Ansicht"><button data-v="tabelle" aria-pressed="true">Tabelle</button><button data-v="platzierung" aria-pressed="false">Platzierung</button></div>
     </div>
