@@ -111,28 +111,26 @@ service cloud.firestore {
         allow list, delete: if isAdmin();
         // Neu anlegen: Runde offen, Mitglied hat Haken. Überschreiben nur, solange der Tipp nicht abgeschickt (locked) ist;
         // danach schaltet ein Admin ihn in der Mitgliederverwaltung frei.
+        // Inhalt: Name muss zum Tipper passen (wird beim Umwandeln zur Halbserie Dokument-ID), Tipps als Map mit höchstens 153 Spielen.
+        function validTip() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['name', 'tips', 'updatedAt', 'locked'])
+            && d.name == get(/databases/$(database)/documents/tippers/$(m)).data.name
+            && d.tips is map && d.tips.size() <= 153
+            && d.get('updatedAt', 0) is int
+            && d.get('locked', false) is bool;
+        }
         allow create: if get(/databases/$(database)/documents/tipping/$(id)).data.open == true
           && notStarted()
           && get(/databases/$(database)/documents/tippers/$(m)).data.aktiv == true
-          && request.resource.data.keys().hasOnly(['name', 'tips', 'updatedAt', 'locked']);
+          && validTip();
         allow update: if resource.data.get('locked', false) != true
           && notStarted()
           && get(/databases/$(database)/documents/tipping/$(id)).data.open == true
           && get(/databases/$(database)/documents/tippers/$(m)).data.aktiv == true
-          && request.resource.data.keys().hasOnly(['name', 'tips', 'updatedAt', 'locked']);
+          && validTip();
         allow update: if isAdmin();
       }
-    }
-
-    // Excel-Mail (Erweiterung "Trigger Email from Firestore", Sammlung `mail`): nur an die im Admin hinterlegte
-    // Adresse eines aktiven Mitglieds, bei dem "Excel per Mail" angehakt ist.
-    match /mail/{doc} {
-      allow create: if request.resource.data.keys().hasOnly(['tipperId', 'to', 'message'])
-        && request.resource.data.to is list && request.resource.data.to.size() == 1
-        && get(/databases/$(database)/documents/tippers/$(request.resource.data.tipperId)).data.sendExcel == true
-        && get(/databases/$(database)/documents/tippers/$(request.resource.data.tipperId)).data.aktiv == true
-        && get(/databases/$(database)/documents/tipperMail/$(request.resource.data.tipperId)).data.email.lower()
-           == request.resource.data.to[0].lower();
     }
 
     // Jeder Angemeldete darf nur den eigenen Admin-Eintrag lesen; den Besitzer legt man in der Firebase-Konsole an,

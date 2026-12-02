@@ -13,11 +13,10 @@ Punkte: exaktes Ergebnis 2, richtige Tendenz 1.
 
 ## Tipprunde, Mitglieder und Excel-Tippschein
 1. **Verwaltung → Tippen → Tipprunde eröffnen**: holt die 153 Paarungen der Halbserie von OpenLigaDB und schaltet `#/tippen` frei.
-2. **Verwaltung → Tippen → Tipper**: Haken = tippt mit (vorbelegt mit den Spielern der letzten Halbserie), neue Mitglieder anlegen, je Mitglied „Excel per Mail“ mit Adresse. Adressen liegen in `memberMail` und sind nur für Admins lesbar.
-3. Mitglieder wählen im Tippformular ihren Namen und tippen (Entwurf bleibt im Browser, „Abschicken“ speichert in Firestore). Wer „Excel per Mail“ hat, bekommt den Tippschein (eine DIN-A4-Seite, Hochformat, Name oben) als Anhang; zum Herunterladen gibt es den Schein für jeden.
+2. **Verwaltung → Tippen → Tipper**: Haken = tippt mit (vorbelegt mit den Spielern der letzten Halbserie), neue Mitglieder anlegen, je Mitglied „Excel per Mail“ mit Adresse. Adressen liegen in `tipperMail` und sind nur für Admins lesbar.
+3. Mitglieder wählen im Tippformular ihren Namen und tippen (Entwurf bleibt im Browser, „Abschicken“ speichert in Firestore). Unter „Übertragen“ kann jedes Mitglied seine E-Mail-Adresse für die Verwaltung hinterlegen („Excel per Mail“); es wird keine Mail verschickt. Den Tippschein (eine DIN-A4-Seite, Hochformat, Name oben) kann jeder herunterladen.
 4. **Als Halbserie speichern** beendet die Tipprunde und macht die Tipps zur normalen Halbserie mit Tabelle.
 
-Mailversand: Firebase-Erweiterung „Trigger Email from Firestore“ installieren (Sammlung `mail`, SMTP-Zugang, Blaze-Tarif nötig). Die Regeln lassen nur Mails an die im Admin hinterlegte Adresse eines Mitglieds mit „Excel per Mail“ zu. Ohne die Erweiterung klappt alles außer dem Mailversand (der Download bleibt).
 Das Excel-Layout entspricht dem Parser (`src/tipsheet.js`): je Spieltag ein Block, Blattname = Spielername, die Datei lässt sich wieder hochladen.
 
 Die Tipper (`tippers`, `tipperMail`) sind getrennt von den Mitgliedern der Mitgliederverwaltung (`members`); neue Tipper werden dort automatisch ergänzt.
@@ -41,3 +40,4 @@ Einmalig nötig: GitHub-Repo → Settings → Secrets and variables → Actions,
 
 ## Tests
 `npm test` (Beispieldatei optional unter `fixtures/rueckrunde2526.xlsm`, nicht eingecheckt).
+`npm run test:rules` prüft die Firestore-Regeln gegen den lokalen Emulator (braucht Java; `test/rules/`).
