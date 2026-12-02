@@ -97,21 +97,31 @@ export async function renderAdmin(app, session, flash = '') {
     const meta = rounds.find((r) => r.id === b.dataset.end);
     const box = app.querySelector(`[data-endbox="${CSS.escape(meta.id)}"]`);
     const [round, api] = await Promise.all([getRound(meta.id), getSeasonMatches(meta.jahr, { canWrite: true }).catch(() => null)]);
-    const { spieltage, doneDays } = resolveResults(round, api?.matches);
+    const { spieltage, doneDays, matches } = resolveResults(round, api?.matches);
     if (!spieltage.length) throw new Error('Für diese Halbserie sind keine Spieltage bekannt.');
     const def = doneDays.length ? Math.max(...doneDays) : spieltage[0];
+    const openUpTo = (day) => matches.filter((m) => m.spieltag <= day && !m.finished); // zählen nach dem Beenden nie mehr
     box.innerHTML = `<div class="card"><h4>${esc(roundLabel(meta))} beenden</h4>
       <div class="row"><label>Letzter gewerteter Spieltag <select data-endday>${spieltage.map((d) => `<option value="${d}"${d === def ? ' selected' : ''}>${d}${doneDays.includes(d) ? '' : ' (noch nicht vollständig gespielt)'}</option>`).join('')}</select></label></div>
-      <p class="muted">Spieltage danach zählen nicht mehr, beendete Spiele des gewählten Spieltags schon. Die Tabelle wird gespeichert und erscheint in der Bestenliste.
+      <p class="muted">Das Beenden ist endgültig: Es zählen nur die Spiele bis zu diesem Spieltag, die jetzt schon beendet sind.
+        Spieltage danach und noch offene Spiele zählen nie mehr, auch wenn sie später gespielt werden. Die Tabelle wird gespeichert und erscheint in der Bestenliste.
         Mit „Wieder öffnen“ lässt sich das rückgängig machen.</p>
+      <div class="msg warn" data-endopen hidden></div>
       <div class="row"><button class="primary" data-endgo>Halbserie beenden</button><button data-endcancel>Abbrechen</button><span class="muted" role="status" data-endmsg></span></div></div>`;
     box.hidden = false;
+    const showOpen = () => { // offene Spiele bis zum gewählten Spieltag nennen: sie fallen beim Beenden weg
+      const open = openUpTo(Number(box.querySelector('[data-endday]').value)), el = box.querySelector('[data-endopen]');
+      el.hidden = !open.length;
+      el.textContent = open.length ? `Zählen nicht (${open.length} noch offene Spiele): ${open.map((m) => `${m.home} – ${m.away} (Spieltag ${m.spieltag})`).join(', ')}` : '';
+    };
+    box.querySelector('[data-endday]').addEventListener('change', showOpen);
+    showOpen();
     box.querySelector('[data-endcancel]').addEventListener('click', () => { box.hidden = true; box.innerHTML = ''; });
     const go = box.querySelector('[data-endgo]');
     go.addEventListener('click', () => withBusy(go, async () => {
       const day = Number(box.querySelector('[data-endday]').value);
       box.querySelector('[data-endmsg]').textContent = 'Speichere …';
-      await setRoundEnd(meta.id, day);
+      await setRoundEnd(meta.id, day, openUpTo(day).map((m) => m.key));
       const s = await computeSummary({ ...meta, endDay: day }, { canWrite: true });
       if (s) await saveRoundSummary(meta.id, s.rows, s.openKeys);
       renderAdmin(app, session, `<div class="msg ok">${esc(roundLabel(meta))} ist nach Spieltag ${day} beendet. ${s ? 'Die Tabelle ist für die Bestenliste gespeichert.' : ''}</div>`);

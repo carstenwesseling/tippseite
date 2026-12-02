@@ -118,13 +118,16 @@ export async function saveRoundSummary(id, rows, openKeys = []) {
 }
 
 /**
- * Nur Admins: Halbserie vorzeitig beenden (`endDay` = letzter gewerteter Spieltag) oder mit `null` wieder öffnen.
- * Die gespeicherte Tabelle wird verworfen und muss danach neu berechnet werden.
+ * Nur Admins: Halbserie endgültig beenden (`endDay` = letzter gewerteter Spieltag; `excluded` = Spiele bis dahin, die noch
+ * offen sind und nie mehr zählen) oder mit `null` wieder öffnen. Die gespeicherte Tabelle wird verworfen.
  */
-export async function setRoundEnd(id, endDay) {
+export async function setRoundEnd(id, endDay, excluded = []) {
   clearCache();
   await updateDoc(doc(db, 'rounds', id), {
-    endDay: endDay ?? deleteField(), endedAt: endDay ? Date.now() : deleteField(), summary: deleteField(), summaryOpen: deleteField(),
+    endDay: endDay ?? deleteField(),
+    endExcluded: endDay ? excluded : deleteField(),
+    endedAt: endDay ? Date.now() : deleteField(),
+    summary: deleteField(), summaryOpen: deleteField(),
   });
 }
 

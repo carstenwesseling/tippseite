@@ -14,26 +14,28 @@ export const endDayOf = (round) => (Number.isInteger(round?.endDay) && round.end
  * `complete`: alle Spieltage abgeschlossen (Nachholspiele halten nicht auf); `openKeys`: noch erwartete, unbeendete Spiele;
  * `doneDays`: abgeschlossene Spieltage.
  * `completeDaysOnly` (Bestenliste): nur Ergebnisse abgeschlossener Spieltage; ein Nachholspiel zählt, sobald es beendet ist.
- * Hat die Verwaltung die Halbserie beendet (`endDay`), zählen nur die Spieltage bis dahin – mit allen beendeten Spielen,
- * auch wenn der letzte Spieltag nicht vollständig gespielt ist – und die Halbserie gilt als abgeschlossen.
+ * Hat die Verwaltung die Halbserie beendet (`endDay`), ist das endgültig: Es zählen nur die Spieltage bis dahin und nur die
+ * Spiele, die beim Beenden schon beendet waren. Damals offene Spiele (`endExcluded`, z. B. die Sonntagsspiele) zählen
+ * nie mehr, auch wenn sie später gespielt werden. Die Halbserie gilt als abgeschlossen, nichts ist mehr offen.
  */
 export function resolveResults(round, apiMatches, opts = {}) {
   const out = resolveAll(round, apiMatches, opts);
   const end = endDayOf(round);
   if (end === null) return out;
   const keep = (d) => d <= end;
-  const matches = out.matches.filter((m) => keep(m.spieltag));
-  // Bestenliste (OpenLigaDB): alle beendeten Spiele der gewerteten Spieltage, auch wenn der letzte nicht vollständig ist
+  const excluded = new Set(round.endExcluded ?? []);
+  const matches = out.matches.filter((m) => keep(m.spieltag) && !excluded.has(m.key));
+  // Bestenliste (OpenLigaDB): alle beim Beenden schon beendeten Spiele der gewerteten Spieltage
   const results = opts.completeDaysOnly && matches.length
     ? matches.filter((m) => m.finished).map((m) => ({ key: m.key, spieltag: m.spieltag, h: m.h, g: m.g }))
-    : out.results.filter((r) => keep(r.spieltag));
+    : out.results.filter((r) => keep(r.spieltag) && !excluded.has(r.key));
   return {
     ...out,
     spieltage: out.spieltage.filter(keep),
     results,
     matches,
     complete: true,
-    openKeys: out.openKeys.filter((k) => matches.some((m) => m.key === k)),
+    openKeys: [], // endgültig beendet: nichts wird mehr nachgetragen
     doneDays: out.doneDays.filter(keep),
     endDay: end,
   };

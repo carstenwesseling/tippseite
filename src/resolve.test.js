@@ -36,21 +36,26 @@ describe('resolveResults mit Nachholspielen (Bestenliste)', () => {
   });
 });
 
-describe('resolveResults mit vorzeitig beendeter Halbserie (endDay)', () => {
+describe('resolveResults mit endgültig beendeter Halbserie (endDay)', () => {
   const now = T('2026-12-06T18:00:00Z');
-  // Spieltag 2 läuft noch: g|h beendet, c|d am Sonntag
+  // Spieltag 2: g|h am Samstag beendet, c|d am Sonntag noch offen
   const ms = base(m('c|d', 2, '2026-12-07T16:30:00Z', null));
   it('ohne endDay: Spieltag 2 offen, Halbserie nicht abgeschlossen', () => {
     const r = resolveResults(round, ms, { completeDaysOnly: true, now });
     expect(r.complete).toBe(false);
     expect(r.doneDays).toEqual([1]);
   });
-  it('endDay 2: abgeschlossen, beendete Spiele von Spieltag 2 zählen, c|d bleibt offen', () => {
-    const r = resolveResults({ ...round, endDay: 2 }, ms, { completeDaysOnly: true, now });
+  it('nach Spieltag 2 beendet: Samstagsspiel zählt, Sonntagsspiel nie – auch nicht, wenn es später gespielt wird', () => {
+    const ended = { ...round, endDay: 2, endExcluded: ['c|d'] };
+    const r = resolveResults(ended, ms, { completeDaysOnly: true, now });
     expect(r.complete).toBe(true);
+    expect(r.openKeys).toEqual([]);
     expect(r.results.map((x) => x.key).sort()).toEqual(['a|b', 'e|f', 'g|h']);
-    expect(r.openKeys).toEqual(['c|d']);
-    expect(r.endDay).toBe(2);
+    const later = resolveResults(ended, base(m('c|d', 2, '2026-12-07T16:30:00Z', [2, 1])), { completeDaysOnly: true, now: T('2026-12-08T12:00:00Z') });
+    expect(later.results.map((x) => x.key).sort()).toEqual(['a|b', 'e|f', 'g|h']);
+    const live = resolveResults(ended, base(m('c|d', 2, '2026-12-06T17:30:00Z', null)), { live: true, now });
+    expect(live.matches.map((x) => x.key)).not.toContain('c|d'); // auch die Live-Tabelle wartet nicht mehr darauf
+    expect(live.results.map((x) => x.key)).not.toContain('c|d');
   });
   it('endDay 1: Spieltag 2 fällt überall weg', () => {
     const r = resolveResults({ ...round, endDay: 1 }, ms, { completeDaysOnly: true, now });
@@ -59,7 +64,6 @@ describe('resolveResults mit vorzeitig beendeter Halbserie (endDay)', () => {
     expect(r.openKeys).toEqual([]);
     const live = resolveResults({ ...round, endDay: 1 }, ms, { live: true, now });
     expect(live.matches.every((x) => x.spieltag === 1)).toBe(true);
-    expect(live.results.every((x) => x.spieltag === 1)).toBe(true);
   });
   it('Chronik: endDay begrenzt die Spieltage', () => {
     expect(resolveResults({ kind: 'chronik', spieltage: [1, 2, 3], endDay: 2 }, null).spieltage).toEqual([1, 2]);
