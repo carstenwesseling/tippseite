@@ -5,12 +5,16 @@ import { tipStatus, findPlayer, hasStarted, validTipCount } from '../tipstatus.j
 import { esc, $ } from '../util.js';
 
 const K_WHO = 'tipp-wer-v1';
-const K_DRAFT = (id) => `tipp-entwurf-v1-${id}`;
+// Entwurf je Halbserie und Mitspieler (v1 war nicht an die Halbserie gebunden und wird beim ersten Laden übernommen)
+const K_DRAFT = (t, id) => `tipp-entwurf-v2-${t.jahr}-${t.typ}-${id}`;
+const K_DRAFT_V1 = (id) => `tipp-entwurf-v1-${id}`;
 const K_MAIL = (id) => `tipp-mail-v1-${id}`;
 const lget = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lset = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* optional */ } };
 
-const done = (t) => Object.values(t).filter((v) => v?.h !== '' && v?.g !== '' && v?.h != null && v?.g != null).length;
+const filled = (v) => v != null && v.h !== '' && v.g !== '' && v.h != null && v.g != null;
+/** Anzahl vollständig getippter Spiele (nur Spiele der Tipprunde). */
+const done = (tips, order) => order.filter((m) => filled(tips[m.key])).length;
 
 function row(m) {
   const lab = `${m.home} gegen ${m.away}`;
@@ -35,12 +39,12 @@ export async function renderTippen(app, session) {
   }
   if (!tipping) {
     app.innerHTML = `<h1>Tippen</h1><div class="msg">Zurzeit ist keine Tipprunde geöffnet.${session?.isAdmin
-      ? ' Du kannst sie unter <a href="#/admin"><u>Verwaltung → Tipprunde eröffnen</u></a> starten.' : ''}</div>`;
+      ? ' Du kannst sie unter <a href="#/admin/tippen"><u>Verwaltung → Tippen → Tipprunde eröffnen</u></a> starten.' : ''}</div>`;
     return;
   }
   if (!members.length) {
     app.innerHTML = `<h1>${esc(tipping.title)}</h1><div class="msg warn">Es sind noch keine Mitglieder zum Tippen freigeschaltet.${session?.isAdmin
-      ? ' Setze unter <a href="#/admin"><u>Verwaltung → Mitglieder</u></a> die Haken und klicke auf „Mitglieder speichern“.' : ' Die Verwaltung muss zuerst die Mitglieder freischalten.'}</div>`;
+      ? ' Setze unter <a href="#/admin/tippen"><u>Verwaltung → Tippen</u></a> die Haken und klicke auf „Mitglieder speichern“.' : ' Die Verwaltung muss zuerst die Mitglieder freischalten.'}</div>`;
     return;
   }
 
@@ -62,12 +66,12 @@ export async function renderTippen(app, session) {
     <div class="topbox gut">
       <div class="who"><label for="wer">Wer tippt?</label>
         <select id="wer"><option value="">– Name wählen –</option>${members.map((m) => `<option value="${esc(m.id)}"${m.id === who ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
-      <div class="prog"><span class="pbar" aria-hidden="true"><i></i></span><span class="pnum"><b>0</b>/${total}</span><button type="button" class="send primary">Abschicken</button></div>
+      <div class="prog"><span class="tp-bar" aria-hidden="true"><i></i></span><span class="pnum"><b>0</b>/${total}</span><button type="button" class="send primary">Abschicken</button></div>
     </div>
     <div class="wd gut"><button type="button" class="linkbtn" id="wd" hidden>Ich möchte nicht mehr mittippen</button></div>
     <div class="need gut" id="need"></div>
     ${days.map((d) => { const ms = order.filter((m) => m.spieltag === d);
-      return `<section class="sp" id="d${d}"><h2 class="dh gut"><span>${d}. Spieltag</span><span class="cnt" data-cnt="${d}">0/${ms.length}</span></h2><div class="ms">${ms.map(row).join('')}</div></section>`; }).join('')}
+      return `<section class="tp-day" id="d${d}"><h2 class="dh gut"><span>${d}. Spieltag</span><span class="cnt" data-cnt="${d}">0/${ms.length}</span></h2><div class="ms">${ms.map(row).join('')}</div></section>`; }).join('')}
     <div class="endsend gut">
       <div class="mailbox" id="mailbox">
         <div class="mailform" id="mailform" hidden>
@@ -80,21 +84,22 @@ export async function renderTippen(app, session) {
       <button type="button" class="big ghost" id="dl">Excel-Tippschein herunterladen</button>
     </div></div></div>`;
 
+  const root = app.querySelector('.tp'); // Listener hier statt an #app: sie verschwinden mit der Seite
   const inputs = [...app.querySelectorAll('.tip')];
   const sel = $('#wer'), need = $('#need');
   const member = () => members.find((m) => m.id === who);
   const msg = (html) => { need.innerHTML = html; };
 
   function refresh() {
-    const n = done(tips);
+    const n = done(tips, order);
     days.forEach((d) => {
       const ms = order.filter((m) => m.spieltag === d);
-      const c = ms.filter((m) => tips[m.key] && tips[m.key].h !== '' && tips[m.key].g !== '' && tips[m.key].h != null && tips[m.key].g != null).length;
+      const c = done(tips, ms);
       $(`[data-cnt="${d}"]`).textContent = `${c}/${ms.length}`;
       $(`#d${d}`).classList.toggle('full', c === ms.length);
     });
     app.querySelector('.pnum b').textContent = n;
-    app.querySelector('.pbar i').style.width = (n / total * 100) + '%';
+    app.querySelector('.tp-bar i').style.width = (n / total * 100) + '%';
     app.querySelectorAll('.send').forEach((b) => { b.disabled = !who || !tipping.open || locked || started || viaExcel; });
     $('#dl').disabled = !who;
     $('#wd').hidden = !who;
@@ -112,12 +117,13 @@ export async function renderTippen(app, session) {
     remoteTips = null;
     tips = {}; savedAt = null; locked = false; viaExcel = false;
     if (who) {
-      const draft = lget(K_DRAFT(who));
+      let draft = lget(K_DRAFT(tipping, who));
+      if (draft == null && lget(K_DRAFT_V1(who)) != null) { draft = lget(K_DRAFT_V1(who)); lset(K_DRAFT(tipping, who), draft); lset(K_DRAFT_V1(who), null); }
       const remote = await getTips(who).catch(() => null);
       remoteTips = remote;
       if (remote) { tips = Object.fromEntries(Object.entries(remote.tips ?? {}).map(([k, v]) => [k, { h: String(v.h), g: String(v.g) }])); savedAt = remote.updatedAt; locked = remote.locked === true; }
       if (draft && !locked) { try { tips = { ...tips, ...JSON.parse(draft) }; } catch { /* kaputter Entwurf */ } }
-      if (locked) lset(K_DRAFT(who), null);
+      if (locked) lset(K_DRAFT(tipping, who), null);
     }
     // Tipps aus der Halbserie in der Datenbank (z. B. per Excel eingelesen) gelten, wenn sie vollständig sind
     const rp = who && !remote_ok() ? findPlayer(roundPlayers, member().name) : null;
@@ -141,25 +147,26 @@ export async function renderTippen(app, session) {
 
   sel.addEventListener('change', () => { who = sel.value; lset(K_WHO, who); load(); });
 
-  app.addEventListener('input', (e) => {
+  root.addEventListener('input', (e) => {
     const el = e.target.closest('.tip'); if (!el) return;
     el.value = el.value.replace(/\D/g, '').slice(0, 1);
     (tips[el.dataset.k] ||= {})[el.dataset.s] = el.value;
-    lset(K_DRAFT(who), JSON.stringify(tips));
+    lset(K_DRAFT(tipping, who), JSON.stringify(tips));
     refresh();
     if (el.value !== '') { const n = inputs[inputs.indexOf(el) + 1]; n ? n.focus() : el.blur(); }
   });
-  app.addEventListener('keydown', (e) => {
+  root.addEventListener('keydown', (e) => {
     const el = e.target.closest?.('.tip'); if (!el) return;
     if (e.key === 'Backspace' && el.value === '') { const p = inputs[inputs.indexOf(el) - 1]; if (p) { e.preventDefault(); p.focus(); } }
     if (e.key === 'Enter') { e.preventDefault(); const n = inputs[inputs.indexOf(el) + 1]; n ? n.focus() : el.blur(); }
   });
-  app.addEventListener('focusin', (e) => { if (e.target.classList?.contains('tip')) setTimeout(() => e.target.select(), 0); });
+  root.addEventListener('focusin', (e) => { if (e.target.classList?.contains('tip')) setTimeout(() => e.target.select(), 0); });
 
   const numericTips = () => Object.fromEntries(Object.entries(tips)
-    .filter(([, v]) => v?.h !== '' && v?.g !== '' && v?.h != null && v?.g != null)
+    .filter(([k, v]) => keys.has(k) && filled(v))
     .map(([k, v]) => [k, { h: Number(v.h), g: Number(v.g) }]));
 
+  const keys = new Set(order.map((m) => m.key));
   const sheet = () => buildTipWorkbook({ title: tipping.title, playerName: member().name, order, tips: numericTips() });
 
   $('#dl').addEventListener('click', async () => {
@@ -173,17 +180,18 @@ export async function renderTippen(app, session) {
   async function submit() {
     const m = member(); if (!m) return;
     if (locked) return;
-    const missing = total - done(tips);
+    if (hasStarted(order)) { msg('<span class="warnline">Das erste Spiel hat begonnen. Tipps können nicht mehr abgeschickt werden.</span>'); return; }
+    const missing = total - done(tips, order);
     if (!confirm(`${missing ? `Es fehlen noch ${missing} Tipps. ` : ''}Nach dem Abschicken ist dein Tipp endgültig gespeichert und kann nur noch über die Verwaltung wieder freigeschaltet werden. Jetzt abschicken?`)) return;
     app.querySelectorAll('.send').forEach((b) => { b.disabled = true; });
     try {
       await saveTips(who, m.name, numericTips());
-      lset(K_DRAFT(who), null); savedAt = Date.now(); locked = true;
+      lset(K_DRAFT(tipping, who), null); savedAt = Date.now(); locked = true;
       inputs.forEach((i) => { i.disabled = true; });
       const text = 'Tipp abgeschickt und dauerhaft gespeichert.';
       msg(`<span class="okline">${esc(text)}</span>`);
     } catch (e) {
-      msg(`<span class="warnline">Speichern fehlgeschlagen: ${esc(e.message)}</span>`);
+      msg(`<span class="warnline">Speichern fehlgeschlagen${denied(e) ? ' (die Tipprunde ist geschlossen oder das erste Spiel hat begonnen)' : ''}: ${esc(e.message)}</span>`);
     }
     refresh();
   }

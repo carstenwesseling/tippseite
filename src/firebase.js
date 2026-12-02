@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged,
 } from 'firebase/auth';
@@ -18,6 +18,11 @@ const config = {
 const app = configured ? initializeApp(config) : null;
 
 export const db = app ? getFirestore(app) : null;
+// Nur lokal: VITE_FIRESTORE_EMULATOR=127.0.0.1:8080 nutzt den Firestore-Emulator (z. B. `npx firebase emulators:start --only firestore`).
+if (db && env.DEV && env.VITE_FIRESTORE_EMULATOR) {
+  const [host, port] = env.VITE_FIRESTORE_EMULATOR.split(':');
+  connectFirestoreEmulator(db, host, Number(port));
+}
 export const auth = app ? getAuth(app) : null;
 
 // Nur ein Anmelde-Popup gleichzeitig: Doppelklicks lösen sonst auth/cancelled-popup-request aus.

@@ -259,6 +259,8 @@ export async function renderTable(app, session, id) {
     if (w && Math.abs(w - pick.w) > 2) { pick.w = w; sec.innerHTML = plHtml(); }
     updArrows();
   };
+  if (token !== pollToken) return; // Seite inzwischen verlassen
+  if (resizeFn) window.removeEventListener('resize', resizeFn); // draw() läuft bei Live-Spielen jede Minute erneut
   resizeFn = fitPl; window.addEventListener('resize', fitPl);
   fitPl();
   $('#platzierung').addEventListener('click', (e) => {

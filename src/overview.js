@@ -6,9 +6,9 @@ import { normName, samePerson } from './halbserie.js';
 
 /** Halbserie samt Spielern; die Meta-Daten (Spielerzahl, Erstellzeit) sind Teil des Schlüssels. */
 export const getRoundCached = (meta) => cached(`round:${meta.id}:${meta.playerCount ?? ''}:${meta.createdAt ?? ''}`, () => getRound(meta.id));
-/** Spiele einer Saison (null, wenn nicht ladbar). */
+/** Spiele einer Saison (null, wenn nicht ladbar; Fehler werden nicht gecacht, der nächste Aufruf versucht es erneut). */
 export const getSeasonCached = (jahr, opts = {}) =>
-  cached(`season:${jahr}:${opts.canWrite ? 'w' : 'r'}`, () => getSeasonMatches(jahr, opts).catch(() => null));
+  cached(`season:${jahr}:${opts.canWrite ? 'w' : 'r'}`, () => getSeasonMatches(jahr, opts)).catch(() => null);
 
 /**
  * Berechnet für alle Halbserien die Tabellen (Ergebnisse aus dem Firestore-Cache bzw. OpenLigaDB).
