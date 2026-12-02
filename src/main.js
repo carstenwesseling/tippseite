@@ -3,6 +3,7 @@ import { getAdminInfo, getDelegate, getTipping } from './db.js';
 import { esc, $, enableSort } from './util.js';
 import { renderHome } from './pages/home.js';
 import { renderStart } from './pages/start.js';
+import { renderGetippt } from './pages/getippt.js';
 import { loadFans } from './fans.js';
 import { renderTable, stopPolling } from './pages/table.js';
 import { renderSpiele } from './pages/spiele.js';
@@ -70,6 +71,7 @@ async function route() {
     else if (page === 'admin') await (await adminPages.upload()).renderAdmin(app, session);
     else if (page === 'spiele' && id && id2 && id3) await renderSpiele(app, session, decodeURIComponent(id), decodeURIComponent(id2), id3);
     else if (page === 'runde' && id) await renderTable(app, session, id);
+    else if (page === 'getippt' && id && id2) await renderGetippt(app, session, decodeURIComponent(id), decodeURIComponent(id2));
     else if (page === 'tabelle') await renderHome(app, session);
     else await renderStart(app, session);
     if (seq === routeSeq) enableSort(app);
@@ -131,7 +133,7 @@ function markNav() {
   const best = h.startsWith('#/bestenliste');
   const tippen = h.startsWith('#/tippen');
   const fete = h.startsWith('#/tippfete');
-  const halbserien = h.startsWith('#/tabelle') || h.startsWith('#/runde') || h.startsWith('#/spiele');
+  const halbserien = h.startsWith('#/tabelle') || h.startsWith('#/runde') || h.startsWith('#/spiele') || h.startsWith('#/getippt');
   const cur = (sel, on) => { if (on) $(sel).setAttribute('aria-current', 'page'); else $(sel).removeAttribute('aria-current'); };
   cur('#nav-admin', admin);
   cur('#nav-best', best);
