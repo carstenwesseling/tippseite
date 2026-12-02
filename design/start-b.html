@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Startseite – Vorschlag B: Flutlicht</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="start-base.css">
+<style>
+/* Vorschlag B „Flutlicht“: dunkles Rasengrün wie die Tippen-Seite. Anzeigetafel-Countdown, goldener Banner für den
+   alleinigen Sieger, Spiele als Karten mit drei Prozent-Säulen 1 | X | 2. */
+.fl { background: var(--g-bg); color: var(--g-ink); min-height: 100vh; }
+.fl .pg { max-width: 980px; margin: 0 auto; display: grid; gap: 18px; padding-block: 18px 48px; }
+.board { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 6px 0 4px; }
+.board .lbl { font: 700 13px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--g-muted); }
+.digits { display: flex; gap: 8px; align-items: flex-start; }
+.digits div { display: grid; gap: 4px; justify-items: center; }
+.digits b { font: 700 52px/1 var(--display); font-variant-numeric: tabular-nums; color: var(--card); background: #0006; border: 1px solid #ffffff1f; border-radius: 8px; padding: 6px 10px 4px; min-width: 76px; }
+.digits span { font: 600 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--g-muted); }
+.digits .sep { font: 700 40px/1.3 var(--display); color: var(--g-muted); }
+.board .to { font: 600 17px/1.3 var(--text); }
+.board .to small { display: block; font-size: 14px; color: var(--g-muted); font-weight: 500; }
+.livebar { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+.livebar span { background: #0005; border: 1px solid #ffffff22; border-radius: 99px; padding: 4px 11px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.livebar b { font-family: var(--display); font-size: 16px; margin: 0 4px; }
+@media (max-width: 480px) { .digits b { font-size: 38px; min-width: 56px; padding: 5px 6px 3px; } .digits .sep { font-size: 30px; } }
+
+.win.solo { position: relative; background: linear-gradient(135deg, #f7d117, #e0a81c); color: #231c00; border-radius: 12px; padding: 16px 18px 16px 84px; box-shadow: 0 10px 30px #0005; overflow: hidden; }
+.win.solo::before { content: "★"; position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 54px; line-height: 1; color: #fff8; text-shadow: 0 2px 0 #b07c0c; }
+.win .eyebrow { font: 700 12px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; }
+.win .who { font: 700 38px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; margin: 4px 0; }
+.win .why { font-weight: 600; font-size: 14px; }
+.win.multi { border-block: 1px solid var(--g-line); padding: 10px 2px; font-size: 14.5px; color: var(--g-muted); }
+.win.multi b { color: var(--g-ink); font-weight: 600; }
+.win.multi .pts { font: 700 18px/1 var(--display); color: var(--card); margin-right: 6px; }
+
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.sec-h h2 { margin: 0; font: 700 26px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.sec-h span { color: var(--g-muted); font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.c { background: var(--g-row); border: 1px solid var(--g-line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px; }
+.c.live { box-shadow: inset 3px 0 0 var(--live); }
+.c .hd { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--g-muted); font-variant-numeric: tabular-nums; }
+.c .hd .lv { color: #ff8a80; font-weight: 600; }
+.c .tm { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; font: 600 17px/1.15 var(--text); }
+.c .tm .h { text-align: right; } .c .tm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c .tm .sc { font: 700 24px/1 var(--display); background: #0004; border-radius: 6px; padding: 3px 8px; min-width: 52px; text-align: center; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: end; }
+.col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100px; }
+.col b { font: 700 18px/1 var(--display); font-variant-numeric: tabular-nums; }
+.col i { width: 100%; border-radius: 4px 4px 0 0; background: #ffffff40; }
+.col.max i { background: var(--card); }
+.col span { font: 600 11.5px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--g-muted); }
+.c .fav { font-size: 13px; color: var(--g-muted); display: flex; justify-content: space-between; border-top: 1px solid var(--g-line); padding-top: 8px; }
+.c .fav b { font: 700 17px/1 var(--display); color: var(--card); }
+.foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+.foot a { color: var(--card); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="vs"><div class="gut"></div></div>
+<header class="bar"><div class="gut"><div class="bar-in">
+  <a class="brand" href="#"><img src="../public/logo.svg" alt="">Bundesliga-Tipp-Werries</a>
+  <nav><a href="#" aria-current="page">Start</a><a href="#">Halbserien</a><a href="#">Nächste Tippfete</a><a href="#">Bestenliste</a><a href="#">Tippen</a><a href="#">Verwaltung</a></nav>
+  <span id="user">Anmelden</span>
+</div></div></header>
+<div class="fl"><div class="pg gut" id="pg"></div></div>
+<script src="start-data.js"></script>
+<script>
+const S = window.START, f = window.fmt;
+const $ = (s) => document.querySelector(s);
+function digits() {
+  const n = S.next(); if (!n) return '';
+  const p = f.parts(n.at - S.now());
+  const cell = (v, l) => `<div><b>${f.pad(v)}</b><span>${l}</span></div>`;
+  return `<div class="digits" id="cd" role="timer" aria-label="noch ${p.d} Tage ${p.h} Stunden ${p.m} Minuten">${cell(p.d, 'Tage')}<span class="sep">:</span>${cell(p.h, 'Std')}<span class="sep">:</span>${cell(p.m, 'Min')}<span class="sep">:</span>${cell(p.s, 'Sek')}</div>`;
+}
+function render() {
+  const n = S.next(), live = S.live(), w = S.winners(), ms = S.matches();
+  const banner = w.solo
+    ? `<section class="win solo" aria-label="Tipper des Spieltags"><div class="eyebrow">Tipper des ${w.day}. Spieltags</div><div class="who">${w.names[0]}</div><div class="why">${w.points} Punkte · alleiniger Spieltagssieger</div></section>`
+    : `<section class="win multi" aria-label="Bestes Ergebnis des Spieltags"><span class="pts">${w.points} Punkte</span>bestes Ergebnis am ${w.day}. Spieltag: <b>${w.names.join(', ')}</b></section>`;
+  $('#pg').innerHTML = `
+    <section class="board" aria-label="Nächster Anstoß">
+      <div class="lbl">${live.length ? 'Nächster Anstoß in' : 'Anstoß in'}</div>
+      ${digits()}
+      ${n ? `<div class="to">${f.when(n.at)} Uhr<small>${n.matches.map((m) => `${m.home} – ${m.away}`).join(' · ')}</small></div>` : ''}
+      ${live.length ? `<div class="livebar"><span><span class="live-dot"></span>live</span>${live.map((m) => `<span>${m.home}<b>${m.score.join(':')}</b>${m.away}</span>`).join('')}</div>` : ''}
+    </section>
+    ${banner}
+    <div class="sec-h"><h2>${S.spieltag}. Spieltag – Tipps</h2><span>${S.tipper} Tipper · 1 = Heimsieg · X = Remis · 2 = Auswärtssieg</span></div>
+    <div class="cards">${ms.map((m) => {
+      const all = m.dist.reduce((a, b) => a + b, 0), mx = Math.max(...m.dist);
+      const col = (v, l) => `<div class="col${v === mx ? ' max' : ''}"><b>${f.pct(v, all)} %</b><i style="height:${Math.max(4, Math.round(v / all * 64))}px"></i><span>${l} · ${v}</span></div>`;
+      return `<article class="c${m.state === 'live' ? ' live' : ''}">
+        <div class="hd"><span>${f.whenShort(m.kickoff)}</span>${m.state === 'live' ? '<span class="lv"><span class="live-dot"></span>läuft</span>' : m.state === 'done' ? '<span>beendet</span>' : ''}</div>
+        <div class="tm"><span class="h" title="${m.homeFull}">${m.home}</span><span class="sc">${m.score ? m.score.join(':') : '–:–'}</span><span title="${m.awayFull}">${m.away}</span></div>
+        <div class="cols" role="img" aria-label="${m.dist[0]} Heimsieg, ${m.dist[1]} Remis, ${m.dist[2]} Auswärtssieg">${col(m.dist[0], '1')}${col(m.dist[1], 'X')}${col(m.dist[2], '2')}</div>
+        <div class="fav"><span>häufigster Tipp</span><span><b>${m.top}</b> · ${m.topN}×</span></div></article>`;
+    }).join('')}</div>
+    <div class="foot"><a href="#">Zur Tabelle der ${S.title} →</a><a href="#">Tippfete 16.01. · In Kalender übernehmen</a></div>`;
+}
+window.switcher('b', render);
+render();
+setInterval(() => { const el = $('#cd'); if (!el) return; const n = S.next(); if (!n || n.at <= S.now()) { render(); return; } el.outerHTML = digits(); }, 1000);
+</script>
+</body>
+</html>

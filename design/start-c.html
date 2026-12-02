@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Startseite – Vorschlag C: Spieltagsheft</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="start-base.css">
+<style>
+/* Vorschlag C „Spieltagsheft“: wie ein Stadionprogramm. Countdown als Eintrittskarte (wie das Tippfete-Ticket),
+   Tipper des Spieltags als Wimpel, Spiele nach Anstoß gruppiert mit schmaler Verteilungsleiste, Tippfete-Hinweis. */
+.pg { max-width: 1040px; margin: 0 auto; display: grid; gap: 18px; }
+@media (min-width: 900px) { .pg { grid-template-columns: 340px minmax(0, 1fr); align-items: start; } .side { position: sticky; top: 64px; } }
+.side { display: grid; gap: 14px; }
+.ticket { display: grid; grid-template-columns: 1fr 118px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; filter: drop-shadow(0 6px 14px #0000001a); position: relative; }
+.ticket .main { padding: 16px 16px 18px; border-right: 2px dashed var(--line); min-width: 0; }
+.ticket .eyebrow { font: 700 12px/1 var(--display); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
+.ticket h2 { font: 700 26px/1.05 var(--display); text-transform: uppercase; margin: 6px 0 8px; letter-spacing: .02em; }
+.ticket .vs2 { display: grid; gap: 2px; font-weight: 600; font-size: 14.5px; }
+.ticket .stub { display: grid; place-items: center; align-content: center; gap: 2px; background: var(--pitch); color: var(--pitch-ink); border-radius: 0 9px 9px 0; text-align: center; padding: 10px 6px; }
+.ticket .stub span { font: 700 12px/1 var(--display); text-transform: uppercase; letter-spacing: .12em; }
+.ticket .stub b { font: 700 30px/1.05 var(--display); font-variant-numeric: tabular-nums; }
+.ticket::before, .ticket::after { content: ""; position: absolute; right: 110px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); border: 1px solid var(--line); }
+.ticket::before { top: -9px; border-top-color: transparent; } .ticket::after { bottom: -9px; border-bottom-color: transparent; }
+.livebox { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; gap: 4px; font-size: 14px; }
+.livebox h3 { margin: 0 0 2px; font: 700 13px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--live); }
+.livebox div { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; } .livebox b { font-family: var(--display); font-size: 16px; }
+
+.pennant { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.pennant .flag { width: 54px; height: 64px; background: var(--gold); clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); display: grid; place-items: start center; padding-top: 9px; color: var(--surface); font: 700 22px/1 var(--display); }
+.pennant .flag small { display: block; font-size: 10px; letter-spacing: .08em; text-align: center; }
+.pennant.solo { background: var(--gold-soft); border-color: var(--gold); }
+.pennant .eyebrow { font: 700 12px/1 var(--display); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
+.pennant.solo .eyebrow { color: var(--gold-ink); }
+.pennant .who { font: 700 26px/1.05 var(--display); text-transform: uppercase; margin: 3px 0 2px; }
+.pennant .why { font-size: 13.5px; color: var(--muted); }
+.pennant.multi { grid-template-columns: 1fr; padding: 10px 14px; }
+.pennant.multi .who { font: 600 15px/1.35 var(--text); text-transform: none; }
+
+.fete { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; font-size: 14px; }
+.fete .eyebrow { font: 700 12px/1 var(--display); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
+.fete b { font: 700 20px/1.1 var(--display); text-transform: uppercase; }
+.fete button { justify-self: start; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 6px 11px; font-weight: 600; font-size: 13.5px; }
+.fete button:hover { border-color: var(--pitch); }
+
+.prog h2 { margin: 0 0 2px; font: 700 26px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.prog .sub { color: var(--muted); font-size: 13px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.prog .sub i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.slot { margin-top: 14px; }
+.slot h3 { margin: 0 0 6px; font: 700 15px/1 var(--display); text-transform: uppercase; letter-spacing: .1em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.slot h3::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.g { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr) 70px; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.g .h { text-align: right; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g .a { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g .sc { text-align: center; font: 700 17px/1 var(--display); color: var(--muted); font-variant-numeric: tabular-nums; }
+.g.live .sc { color: var(--live); } .g.done .sc { color: var(--ink); }
+.g .fav { grid-row: 1 / span 2; grid-column: 4; text-align: right; font-size: 11.5px; color: var(--muted); line-height: 1.15; }
+.g .fav b { display: block; font: 700 19px/1 var(--display); color: var(--ink); }
+.g .dist { grid-column: 1 / 4; height: 6px; }
+.g .pc { grid-column: 1 / 4; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: -2px; }
+.more a { color: var(--pitch); font-weight: 600; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="vs"><div class="gut"></div></div>
+<header class="bar"><div class="gut"><div class="bar-in">
+  <a class="brand" href="#"><img src="../public/logo.svg" alt="">Bundesliga-Tipp-Werries</a>
+  <nav><a href="#" aria-current="page">Start</a><a href="#">Halbserien</a><a href="#">Nächste Tippfete</a><a href="#">Bestenliste</a><a href="#">Tippen</a><a href="#">Verwaltung</a></nav>
+  <span id="user">Anmelden</span>
+</div></div></header>
+<main class="gut"><div class="pg" id="pg"></div></main>
+<script src="start-data.js"></script>
+<script>
+const S = window.START, f = window.fmt;
+const $ = (s) => document.querySelector(s);
+function stub() {
+  const n = S.next(); if (!n) return '<span>Saison</span><b>Pause</b>';
+  const p = f.parts(n.at - S.now());
+  return p.d ? `<span>noch</span><b>${p.d} ${p.d === 1 ? 'Tag' : 'Tage'}</b><span>${f.pad(p.h)}:${f.pad(p.m)}:${f.pad(p.s)}</span>` : `<span>noch</span><b>${f.pad(p.h)}:${f.pad(p.m)}</b><span>${f.pad(p.s)} Sek</span>`;
+}
+function render() {
+  const n = S.next(), live = S.live(), w = S.winners(), ms = S.matches(), tf = S.tippfete;
+  const slots = [];
+  for (const m of ms) { const k = f.whenShort(m.kickoff); const s = slots.find((x) => x.k === k); if (s) s.ms.push(m); else slots.push({ k, at: m.kickoff, ms: [m] }); }
+  const pennant = w.solo
+    ? `<section class="pennant solo" aria-label="Tipper des Spieltags"><div class="flag" aria-hidden="true">★<small>${w.day}.</small></div><div>
+        <div class="eyebrow">Tipper des ${w.day}. Spieltags</div><div class="who">${w.names[0]}</div><div class="why">${w.points} Punkte · alleiniger Spieltagssieger</div></div></section>`
+    : `<section class="pennant multi" aria-label="Bestes Ergebnis des Spieltags"><div class="eyebrow">Bestes Ergebnis am ${w.day}. Spieltag · ${w.points} Punkte</div><div class="who">${w.names.join(', ')}</div></section>`;
+  $('#pg').innerHTML = `
+    <div class="side">
+      <section class="ticket" aria-label="Nächster Anstoß"><div class="main"><div class="eyebrow">Nächster Anstoß</div>
+        <h2>${n ? f.when(n.at) + ' Uhr' : 'Sommerpause'}</h2>
+        <div class="vs2">${n ? n.matches.map((m) => `<span>${m.home} – ${m.away}</span>`).join('') : ''}</div></div>
+        <div class="stub" id="cd">${stub()}</div></section>
+      ${live.length ? `<section class="livebox"><h3><span class="live-dot"></span>Jetzt live</h3>${live.map((m) => `<div><span>${m.home} – ${m.away}</span><b>${m.score.join(':')}</b></div>`).join('')}</section>` : ''}
+      ${pennant}
+      <section class="fete"><div class="eyebrow">Nächste Tippfete</div><b>${tf.datum}</b><span>${tf.uhrzeit} Uhr · ${tf.ort}</span><button type="button">In Kalender übernehmen (.ics)</button></section>
+    </div>
+    <section class="prog">
+      <h2>${S.spieltag}. Spieltag · so wurde getippt</h2>
+      <div class="sub"><span>${S.tipper} Tipper</span><span><i style="background:var(--pitch)"></i>Heimsieg</span><span><i style="background:var(--bar)"></i>Remis</span><span><i style="background:var(--away)"></i>Auswärtssieg</span></div>
+      ${slots.map((s) => `<div class="slot"><h3>${f.when(s.at)} Uhr</h3>${s.ms.map((m) => {
+        const [h, x, a] = m.dist, all = h + x + a;
+        return `<div class="g ${m.state}"><span class="h" title="${m.homeFull}">${m.home}</span><span class="sc">${m.state === 'live' ? '<span class="live-dot"></span>' : ''}${m.score ? m.score.join(':') : '–:–'}</span><span class="a" title="${m.awayFull}">${m.away}</span>
+          <div class="fav">Favorit<b>${m.top}</b>${m.topN}×</div>
+          <div class="dist" role="img" aria-label="${h} Heimsieg, ${x} Remis, ${a} Auswärtssieg"><i class="h" style="width:${h / all * 100}%"></i><i class="x" style="width:${x / all * 100}%"></i><i class="a" style="width:${a / all * 100}%"></i></div>
+          <div class="pc"><span>1 · ${h} (${f.pct(h, all)} %)</span><span>X · ${x} (${f.pct(x, all)} %)</span><span>2 · ${a} (${f.pct(a, all)} %)</span></div></div>`;
+      }).join('')}</div>`).join('')}
+      <p class="more"><a href="#">Zur Tabelle der ${S.title} →</a></p>
+    </section>`;
+}
+window.switcher('c', render);
+render();
+setInterval(() => { const el = $('#cd'); if (!el) return; const n = S.next(); if (!n || n.at <= S.now()) { render(); return; } el.innerHTML = stub(); }, 1000);
+</script>
+</body>
+</html>
