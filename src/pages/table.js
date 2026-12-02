@@ -195,7 +195,7 @@ export async function renderTable(app, session, id) {
     const sel0 = () => table.filter((r) => pick.names.has(r.name));
     const day = pick.day == null || pick.day >= n ? n - 1 : pick.day;
     const longest = Math.max(...sel0().map((r) => r.name.length), 4);
-    const W = pick.w || 360, L = 22, R = Math.min(110, 20 + longest * 6), rh = 22, TOP = 46, H = TOP + (N - 1) * rh + 14;
+    const W = pick.w || 360, L = 26, R = Math.min(124, 20 + Math.ceil(longest * 6.8)), rh = 22, TOP = 48, H = TOP + (N - 1) * rh + 14;
     const span = n > 1 ? (W - L - R) / (n - 1) : 40;
     const x = (k) => (n > 1 ? L + k * span : (L + W - R) / 2), y = (r) => TOP + (r - 1) * rh;
     const sel = table.filter((r) => pick.names.has(r.name)), rest = table.filter((r) => !pick.names.has(r.name));
@@ -207,14 +207,18 @@ export async function renderTable(app, session, id) {
     const ends = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(n - 1)}" cy="${y(ur[i][n - 1])}" r="4" style="fill:${col(r.name)}"/><text x="${x(n - 1) + 8}" y="${y(ur[i][n - 1]) + 4}" class="pl-nm" style="fill:${col(r.name)}">${esc(r.name)}</text>`; }).join('');
     const hp = table.map((r, i) => `<path class="pl-hp" data-i="${i}" d="${path(r)}"/>`).join('');
     const marks = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(day)}" cy="${y(ur[i][day])}" r="3.5" style="fill:${col(r.name)}"/>`; }).join('');
-    const dls = shown.map((d, k) => `<text class="pl-dl${d === cur ? ' cur' : ''}" x="${x(k)}" y="36">${d}</text>`).join('') + `<text class="pl-cap" x="${L - 4}" y="14">Spieltag</text>`;
+    const dls = shown.map((d, k) => `<text class="pl-dl${d === cur ? ' cur' : ''}" x="${x(k)}" y="37">${d}</text>`).join('') + `<text class="pl-cap" x="${L - 4}" y="15">Spieltag</text>`;
     const rows = table.map((r, i) => i).sort((a, b) => ur[a][day] - ur[b][day]).map((i) => { const r = table[i], dl = day ? cr[i][day - 1] - cr[i][day] : 0;
       return `<div class="pl-row ${isMe(session, r.name) ? 'me' : ''}"><span class="pl-rk">${cr[i][day]}</span><span>${esc(r.name)}</span><em class="${dl > 0 ? 'up' : dl < 0 ? 'dn' : ''}">${dl > 0 ? `▲ ${dl}` : dl < 0 ? `▼ ${-dl}` : '–'}</em></div>`; }).join('');
     const allOn = table.every((r) => pick.names.has(r.name));
     return `<div class="pl-bar"><button type="button" class="pl-arr l" data-dir="-1" aria-label="Chips nach links" hidden>‹</button><div class="pl-chips gut" role="group" aria-label="Mitspieler wählen"><button type="button" class="pl-chip pl-all" style="--c:var(--ink)" data-all="1" aria-pressed="${allOn}" title="Alle Mitspieler anzeigen bzw. zurück zur Standardauswahl"><i></i>Alle</button>${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${esc(r.name)}</button>`).join('')}</div><button type="button" class="pl-arr r" data-dir="1" aria-label="Chips nach rechts" hidden>›</button></div>
       <div class="pl-chart"><svg viewBox="0 0 ${W} ${H}" data-span="${span}" role="img" aria-label="Platzierungsverlauf je Spieltag">${hits}${ticks}${lines}${ends}${marks}${dls}${hp}</svg><div class="pl-tip" hidden></div></div>
-      <section class="pl-day"><h3>Spieltag ${shown[day]}${shown[day] === cur ? ' (läuft, vorläufig)' : ''} · Rangliste</h3><div class="pl-grid">${rows}</div></section>
-      <div class="gut hint"><span>Oben = Platz 1, Platz nach den bis dahin gesammelten Punkten</span><span>Mitspieler per Chip wählen · Spieltag antippen für dessen Rangliste</span></div>`;
+      <section class="pl-day"><div class="pl-dayhead">
+        <button type="button" class="pl-step" data-step="-1" aria-label="Vorheriger Spieltag"${day === 0 ? ' aria-disabled="true"' : ''}>‹</button>
+        <h3>Spieltag ${shown[day]}${shown[day] === cur ? ' (läuft, vorläufig)' : ''} · Rangliste</h3>
+        <button type="button" class="pl-step" data-step="1" aria-label="Nächster Spieltag"${day === n - 1 ? ' aria-disabled="true"' : ''}>›</button></div>
+        <div class="pl-grid">${rows}</div></section>
+      <div class="gut hint"><span>Oben = Platz 1, Platz nach den bis dahin gesammelten Punkten</span><span>Mitspieler per Chip wählen · Spieltag antippen oder mit ‹ › wechseln für dessen Rangliste</span></div>`;
   };
 
   const prev = {
@@ -309,17 +313,19 @@ export async function renderTable(app, session, id) {
   resizeFn = fitPl; window.addEventListener('resize', fitPl);
   fitPl();
   $('#platzierung').addEventListener('click', (e) => {
-    const c = e.target.closest('.pl-chip'), h = e.target.closest('.pl-hit'), arr = e.target.closest('.pl-arr');
+    const c = e.target.closest('.pl-chip'), h = e.target.closest('.pl-hit'), arr = e.target.closest('.pl-arr'), st = e.target.closest('.pl-step');
     if (arr) { const ch = e.currentTarget.querySelector('.pl-chips'); ch.scrollBy({ left: Number(arr.dataset.dir) * ch.clientWidth * 0.7, behavior: 'smooth' }); return; }
     if (c?.dataset.all) {
       if (table.every((r) => pick.names.has(r.name))) pick.names = new Set([table[0].name, ...table.filter((r) => isMe(session, r.name)).map((r) => r.name)]);
       else pick.names = new Set(table.map((r) => r.name));
     } else if (c) { const nm = c.dataset.n; if (pick.names.has(nm)) pick.names.delete(nm); else pick.names.add(nm); }
     else if (h) pick.day = Number(h.dataset.k);
+    else if (st) { const now = pick.day == null || pick.day >= n ? n - 1 : pick.day; pick.day = Math.min(n - 1, Math.max(0, now + Number(st.dataset.step))); }
     else if (e.target.closest('.pl-hp')) pick.day = kAt(e);
     else return;
-    const sec = e.currentTarget, left = sec.querySelector('.pl-chips')?.scrollLeft ?? 0;
+    const sec = e.currentTarget, left = sec.querySelector('.pl-chips')?.scrollLeft ?? 0, fk = focusKey(sec);
     sec.innerHTML = plHtml();
+    restoreFocus(sec, fk); // Tastaturbedienung: Fokus bleibt auf Chip bzw. ‹ ›
     const chips = sec.querySelector('.pl-chips'); if (chips) chips.scrollLeft = left;
     updArrows();
   });

@@ -20,7 +20,7 @@ export async function withBusy(btn, fn, onError = () => {}) {
 }
 
 // Attribute, an denen sich ein Element nach dem Neuzeichnen wiedererkennen lässt (nächstes Element mit einem davon).
-const FOCUS_ATTRS = ['id', 'data-sort', 'data-v', 'data-n', 'data-k', 'data-dir', 'data-all', 'href', 'aria-label'];
+const FOCUS_ATTRS = ['id', 'data-sort', 'data-v', 'data-n', 'data-k', 'data-dir', 'data-all', 'data-step', 'href', 'aria-label'];
 
 /**
  * Merkt sich das fokussierte Element unter `root` als Selektor, damit es nach dem Neuzeichnen (innerHTML) wieder

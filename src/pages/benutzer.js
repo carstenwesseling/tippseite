@@ -3,6 +3,7 @@ import { getDelegate, saveDelegate, removeDelegate } from '../db.js';
 import { createDelegateAccount } from '../firebase.js';
 import { adminGate, adminNav } from './adminshell.js';
 import { esc, $ } from '../util.js';
+import { confirmDialog } from '../dialog.js';
 
 export async function renderBenutzer(app, session, flash = '') {
   if (!adminGate(app, session)) return;
@@ -35,7 +36,7 @@ export async function renderBenutzer(app, session, flash = '') {
     }
   });
   $('#u-del')?.addEventListener('click', async () => {
-    if (!confirm(`Admin „${d.name}“ entfernen?`)) return;
+    if (!(await confirmDialog(`Admin „${d.name}“ entfernen? Er kann sich danach nicht mehr anmelden.`, { ok: 'Entfernen', danger: true }))) return;
     try { await removeDelegate(); renderBenutzer(app, session, '<div class="msg ok">Admin entfernt.</div>'); } catch (e) { err(e); }
   });
 }

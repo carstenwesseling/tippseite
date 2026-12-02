@@ -5,8 +5,9 @@ import {
 } from '../db.js';
 import { adminGate, adminNav } from './adminshell.js';
 import { normName } from '../halbserie.js';
-import { tipStatus, firstKickoff } from '../tipstatus.js';
+import { tipStatus, firstKickoff, validTipCount } from '../tipstatus.js';
 import { esc, $, isDenied, EMAIL_RE, currentSeasonYear, withBusy } from '../util.js';
+import { confirmDialog } from '../dialog.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'de');
 const deniedMsg = (e) => isDenied(e)
@@ -102,14 +103,14 @@ async function renderMembersInner(host) {
     const u = e.target.dataset.unlock;
     if (u != null) {
       const m = rows[u];
-      if (!confirm(`Tipp von ${m.name} freischalten? ${m.name} kann ihn danach erneut ändern und abschicken.`)) return;
+      if (!(await confirmDialog(`Tipp von ${m.name} freischalten? ${m.name} kann ihn danach erneut ändern und abschicken.`, { ok: 'Freischalten' }))) return;
       try { await unlockTips(m.id); lockedTips.delete(m.id); say(`Tipp von ${m.name} ist freigeschaltet.`); draw(); } catch (err) { say(err.message, true); }
       return;
     }
     const i = e.target.dataset.rm; if (i == null) return;
     const m = rows[i];
     const hasTips = tipCount.get(m.id) > 0;
-    if (!confirm(`„${m.name}“ aus der Mitgliederliste löschen?${hasTips ? ' Bereits abgeschickte Tipps bleiben in der Tipprunde erhalten.' : ''}`)) return;
+    if (!(await confirmDialog(`„${m.name}“ aus der Mitgliederliste löschen?${hasTips ? ' Bereits abgeschickte Tipps bleiben in der Tipprunde erhalten.' : ''}`, { ok: 'Löschen', danger: true }))) return;
     if (m.stored) removed.push(m.id);
     rows.splice(i, 1); draw();
     say(`${m.name} entfernt. Mit „Mitglieder speichern“ übernehmen.`);
@@ -175,7 +176,7 @@ export async function renderTipping(host, onChange) {
 
   // Anstoßzeiten mit OpenLigaDB abgleichen, solange das erste Spiel nicht begonnen hat (verlegte Spiele, endgültige Zeiten)
   const [tips, synced] = await Promise.all([listTips().catch(() => []), syncTippingKickoffs(t).catch((e) => e)]);
-  const full = tips.filter((p) => Object.keys(p.tips ?? {}).length >= t.order.length).length;
+  const full = tips.filter((p) => validTipCount(p.tips, t.order) >= t.order.length).length; // nur gültige Tipps zu Spielen der Runde
   const k = firstKickoff(t.order);
   const lock = k == null ? 'Keine Anstoßzeiten bekannt – Tipps werden nicht automatisch gesperrt.'
     : `${Date.now() >= k ? 'Tipps gesperrt seit' : 'Tipps gesperrt ab'} ${new Date(k).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })} (erstes Spiel).`;
@@ -192,12 +193,12 @@ export async function renderTipping(host, onChange) {
   const fail = (e) => { $('#t-msg').textContent = `Fehlgeschlagen: ${e.message}`; };
   $('#t-toggle').addEventListener('click', () => withBusy($('#t-toggle'), async () => { await setTippingOpen(!t.open); onChange(); }, fail));
   $('#t-round').addEventListener('click', async () => {
-    if (!confirm(`„${t.title}“ als Halbserie speichern? Die Tipprunde wird dabei beendet.`)) return;
+    if (!(await confirmDialog(`„${t.title}“ als Halbserie speichern? Die Tipprunde wird dabei beendet.`, { ok: 'Als Halbserie speichern' }))) return;
     $('#t-msg').textContent = 'Speichere …';
     withBusy($('#t-round'), async () => { const id = await tippingToRound(t); location.hash = `#/runde/${id}`; }, fail);
   });
   $('#t-drop').addEventListener('click', async () => {
-    if (!confirm('Tipprunde samt aller abgeschickten Tipps wirklich verwerfen?')) return;
+    if (!(await confirmDialog('Tipprunde samt aller abgeschickten Tipps wirklich verwerfen?', { ok: 'Verwerfen', danger: true }))) return;
     withBusy($('#t-drop'), async () => { await deleteTipping(); onChange(); }, fail);
   });
 }
