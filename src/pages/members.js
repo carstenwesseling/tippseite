@@ -3,7 +3,7 @@ import {
 } from '../db.js';
 import { computeOverview, rowOfMember } from '../overview.js';
 import { roundCode, roundLabel, normName } from '../halbserie.js';
-import { adminGate, adminNav } from './admin.js';
+import { adminGate, adminNav } from './adminshell.js';
 import { pointsCardHtml } from './punkte.js';
 import { esc, $, sortTh, withBusy } from '../util.js';
 
@@ -22,7 +22,7 @@ export async function renderMembers(app, session, flash = '') {
   });
 
   app.innerHTML = `
-    ${adminNav('members')}
+    ${adminNav('members', session)}
     ${flash}
     <div class="card"><h3>Mitglieder (${members.length})</h3>
       <div class="row">
@@ -81,12 +81,12 @@ export async function renderMembers(app, session, flash = '') {
 export async function renderMember(app, session, id, flash = '') {
   if (!adminGate(app, session)) return;
   const [m, rounds] = await Promise.all([getMember(id), listRounds()]);
-  if (!m) { app.innerHTML = `${adminNav('members')}<div class="msg err">Mitglied nicht gefunden.</div>`; return; }
+  if (!m) { app.innerHTML = `${adminNav('members', session)}<div class="msg err">Mitglied nicht gefunden.</div>`; return; }
   const overview = await computeOverview(rounds, { canWrite: true });
   const played = overview.map((o) => ({ o, row: rowOfMember(m, o.table) })).filter((x) => x.row);
 
   app.innerHTML = `
-    ${adminNav('members')}
+    ${adminNav('members', session)}
     ${flash}
     <p><a href="#/admin/mitglieder">← Alle Mitglieder</a></p>
     <h2>${esc(m.name)}</h2>

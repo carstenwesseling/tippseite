@@ -1,8 +1,8 @@
 import { getRound, getSeasonMatches, listRoundIndex } from '../db.js';
 import { buildTable } from '../scoring.js';
-import { esc, $, sortTh } from '../util.js';
+import { esc, $, sortTh, focusKey, restoreFocus } from '../util.js';
 import { roundLabel, compareRounds } from '../halbserie.js';
-import { matchState, currentSpieltag, needsPolling } from '../openliga.js';
+import { matchState, currentSpieltag, needsPolling, liveSpieltage, mergeSpieltag, fetchSpieltag, fetchLastChange } from '../openliga.js';
 import { hasTips, spieleHref } from './spiele.js';
 
 /** Ergebnisse + Spieltage einer Halbserie aus API-Spielen ableiten (Fallback: Ergebnisse aus der Excel-Datei). */
@@ -54,7 +54,8 @@ let pollToken = 0;
 let resizeFn = null;
 export function stopPolling() { if (resizeFn) window.removeEventListener('resize', resizeFn); resizeFn = null; clearTimeout(pollTimer); pollTimer = null; pollToken++; }
 
-const POLL_MS = 60 * 1000; // laufender Spieltag: jede Minute
+const POLL_MS = 10 * 1000; // laufender Spieltag: alle 10 Sekunden (nur „letzte Änderung“, Spieltag nur bei Änderung)
+const FULL_MS = 60 * 1000; // Rückfall auf die ganze Saison höchstens jede Minute
 const IDLE_MS = 5 * 60 * 1000; // Spiele stehen noch aus: nur die Anzeige neu bewerten
 
 export async function renderTable(app, session, id) {
@@ -173,6 +174,7 @@ export async function renderTable(app, session, id) {
   const prev = {
     left: app.querySelector('.wrap')?.scrollLeft ?? 0,
     top: window.scrollY,
+    focus: focusKey(app), // Tastaturfokus bleibt bei der Live-Aktualisierung erhalten
   };
   app.innerHTML = `
     <div class="gut head">
@@ -184,7 +186,7 @@ export async function renderTable(app, session, id) {
     </div>
     <section class="view" id="tabelle" aria-label="Tabelle">
       <div class="wrap" tabindex="0" aria-label="Tabelle, seitlich scrollbar">${tableHtml()}</div>
-      <div class="gut hint"><span><i></i>Tagesbester</span><span><i class="solokey"></i>Alleiniger Spieltagssieger</span>${cur !== null ? `<span><i class="curkey"></i>Spieltag ${cur} läuft – Punkte vorläufig, Aktualisierung jede Minute</span>` : ''}<span>Seitlich wischen für alle Spieltage</span>${round.kind !== 'chronik' ? '<span><b>Auf einen Spieltagswert tippen</b> zeigt die Spiele dahinter: Tipp und Ergebnis</span>' : ''}</div>
+      <div class="gut hint"><span><i></i>Tagesbester</span><span><i class="solokey"></i>Alleiniger Spieltagssieger</span>${cur !== null ? `<span><i class="curkey"></i>Spieltag ${cur} läuft – Punkte vorläufig, Aktualisierung alle 10 Sekunden</span>` : ''}<span>Seitlich wischen für alle Spieltage</span>${round.kind !== 'chronik' ? '<span><b>Auf einen Spieltagswert tippen</b> zeigt die Spiele dahinter: Tipp und Ergebnis</span>' : ''}</div>
     </section>
     <section class="view" id="platzierung" aria-label="Platzierung" hidden>${plHtml()}</section>
     <div class="gut foot">${esc(info)} · Quelle: ${esc(source)}</div>`;
@@ -257,7 +259,7 @@ export async function renderTable(app, session, id) {
     updArrows();
   };
   if (token !== pollToken) return; // Seite inzwischen verlassen
-  if (resizeFn) window.removeEventListener('resize', resizeFn); // draw() läuft bei Live-Spielen jede Minute erneut
+  if (resizeFn) window.removeEventListener('resize', resizeFn); // draw() läuft bei Live-Spielen regelmäßig erneut
   resizeFn = fitPl; window.addEventListener('resize', fitPl);
   fitPl();
   $('#platzierung').addEventListener('click', (e) => {
@@ -279,20 +281,51 @@ export async function renderTable(app, session, id) {
   if (wrap && !firstDraw) wrap.scrollLeft = prev.left;
   firstDraw = false;
   window.scrollTo(0, prev.top);
+  restoreFocus(app, prev.focus);
   };
 
   draw();
 
-  // Automatische Aktualisierung: bei laufendem Spieltag jede Minute neue Ergebnisse holen und Punkte neu berechnen.
+  // Live: alle 10 Sekunden je laufendem Spieltag die „letzte Änderung“ bei OpenLigaDB prüfen und nur bei einer Änderung
+  // die Spiele dieses Spieltags nachladen. Klappt das nicht, wird (höchstens jede Minute) die ganze Saison geladen.
+  const lastChange = new Map(); // Spieltag -> letzte Änderung
+  let lastFull = Date.now();
+  const liveUpdate = async () => {
+    if (!api?.matches) { await load(true); lastFull = Date.now(); return true; }
+    let changed = false;
+    try {
+      for (const d of liveSpieltage(api.matches)) {
+        const lc = await fetchLastChange(round.jahr, d);
+        if (lastChange.get(d) === lc) continue;
+        const fresh = await fetchSpieltag(round.jahr, d);
+        api = { ...api, matches: mergeSpieltag(api.matches, d, fresh), updatedAt: Date.now(), source: 'live' };
+        lastChange.set(d, lc);
+        changed = true;
+      }
+      if (changed) info = `Ergebnisse: live, Stand ${new Date(api.updatedAt).toLocaleString('de-DE')}`;
+    } catch (e) {
+      console.warn('Live-Abfrage des Spieltags fehlgeschlagen, lade die Saison', e);
+      if (Date.now() - lastFull < FULL_MS) return false;
+      await load(true); lastFull = Date.now(); changed = true;
+    }
+    return changed;
+  };
+  let dirty = false; // neue Daten, noch nicht gezeichnet
+  let lastDraw = Date.now();
   const schedule = () => {
     if (token !== pollToken || round.kind === 'chronik') return;
     const ms = resolveResults(round, api?.matches).matches;
     if (!ms.some((m) => !m.finished)) return; // alles beendet
     pollTimer = setTimeout(async () => {
       if (token !== pollToken) return;
-      if (needsPolling(resolveResults(round, api?.matches).matches)) await load(true);
+      const live = needsPolling(resolveResults(round, api?.matches).matches);
+      if (live ? await liveUpdate() : true) dirty = true;
       if (token !== pollToken) return;
-      draw();
+      // Neu zeichnen bei neuen Daten, sonst höchstens jede Minute (Anpfiff/Zustand hängen auch an der Uhrzeit).
+      // Nicht, solange das Halbserien-Dropdown den Fokus hat: es würde sich sonst schließen.
+      if ((dirty || Date.now() - lastDraw >= FULL_MS) && document.activeElement?.id !== 'round') {
+        draw(); dirty = false; lastDraw = Date.now();
+      }
       schedule();
     }, needsPolling(ms) ? POLL_MS : IDLE_MS);
   };

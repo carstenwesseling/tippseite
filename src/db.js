@@ -224,7 +224,7 @@ export async function getSeasonMatches(jahr, { canWrite = false, force = false, 
   // Besucher, die den Cache dieser Saison schon veraltet vorgefunden haben, fragen direkt OpenLigaDB (nur Admins frischen ihn auf).
   const skip = !canWrite && !force && staleSeasons.has(jahr);
   let stored = skip ? null : await readCache();
-  // live: laufender Spieltag – kurzer Cache (45 s), damit ein Minutentakt tatsächlich frische Daten holt.
+  // live: laufender Spieltag – kurzer Cache (45 s); die Live-Tabelle lädt die ganze Saison nur als Rückfall (höchstens jede Minute).
   // Ist die Saison beendet (alle Spiele mit Endstand), ändert sich nichts mehr: Cache gilt unbegrenzt.
   const maxAge = live ? 45 * 1000 : STALE_MS;
   if (stored && !force && (Date.now() - stored.updatedAt < maxAge || seasonOver(stored.matches))) return { ...stored, source: 'cache' };

@@ -10,6 +10,7 @@ Punkte: exaktes Ergebnis 2, richtige Tendenz 1.
 4. In Firestore Dokument `admins/<deine-google-mail-kleingeschrieben>` anlegen (beliebiger Inhalt).
    Optional für einen zweiten Admin (Name + 4-stellige PIN, Verwaltung → Benutzer): in der Firebase-Konsole unter Authentication die Anmeldemethode „E-Mail/Passwort“ aktivieren und die Regeln `firestore.rules` neu veröffentlichen.
 5. `npm install && npm run dev`.
+   Lokal ohne echte Datenbank: `npx firebase emulators:start --only firestore,auth --project demo-tippseite` und in `.env` `VITE_FIREBASE_PROJECT_ID=demo-tippseite`, `VITE_FIRESTORE_EMULATOR=127.0.0.1:8080`, `VITE_AUTH_EMULATOR=http://127.0.0.1:9099` (wirkt nur mit `npm run dev`).
 
 ## Tipprunde, Mitglieder und Excel-Tippschein
 1. **Verwaltung → Tippen → Tipprunde eröffnen**: holt die 153 Paarungen der Halbserie von OpenLigaDB und schaltet `#/tippen` frei.

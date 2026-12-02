@@ -1,7 +1,7 @@
 // Verwaltung, Reiter "Tippfete": Datum, Uhrzeit und Ort der nächsten Tippfete.
 import { getTippfete, saveTippfete, listVotes, resetVotes, currentMembers } from '../db.js';
 import { normName } from '../halbserie.js';
-import { adminGate, adminNav } from './admin.js';
+import { adminGate, adminNav } from './adminshell.js';
 import { esc, $, isDenied } from '../util.js';
 
 export async function renderTippfeteAdmin(app, session, flash = '') {
@@ -13,7 +13,7 @@ export async function renderTippfeteAdmin(app, session, flash = '') {
   const voted = new Set(votes.map((v) => normName(v.name)));
   const offen = (await currentMembers().catch(() => [])).filter((n) => !voted.has(normName(n)));
   const list = (arr) => (arr.length ? `<ul>${arr.map((v) => `<li>${esc(v.name ?? v)}</li>`).join('')}</ul>` : '<p class="muted">Noch niemand.</p>');
-  app.innerHTML = `${adminNav('tippfete')}${flash}
+  app.innerHTML = `${adminNav('tippfete', session)}${flash}
     <div class="card"><h3>Nächste Tippfete</h3>
       <p class="muted">Wird auf der Seite „Nächste Tippfete“ angezeigt. Alle Felder leeren und speichern entfernt den Termin.</p>
       <div class="tfform">
