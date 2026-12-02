@@ -68,6 +68,28 @@ export function matchState(m, now = Date.now()) {
 }
 
 const NACHHOL_MS = 4 * 24 * 3600 * 1000;
+const ENTFALLEN_MS = 60 * 24 * 3600 * 1000;
+
+/**
+ * Nachholspiel: nicht beendet und ohne Anstoßzeit, weit (mehr als 4 Tage) nach den übrigen Spielen seines Spieltags
+ * angesetzt oder seit mehr als 4 Tagen ohne Ergebnis (verlegt/abgesagt). Es hält seinen Spieltag dann nicht auf.
+ * @param {object} m Spiel
+ * @param {Array} dayMatches alle Spiele desselben Spieltags
+ */
+export function isPostponed(m, dayMatches, now = Date.now()) {
+  if (m.finished) return false;
+  if (m.kickoff == null) return true;
+  if (now - m.kickoff > NACHHOL_MS) return true;
+  const others = dayMatches.filter((x) => x !== m && x.kickoff != null).map((x) => x.kickoff);
+  return others.length > 0 && m.kickoff - Math.max(...others) > NACHHOL_MS;
+}
+
+/** Spieltag abgeschlossen: mindestens ein Spiel beendet, alle übrigen beendet oder Nachholspiele. */
+export const dayComplete = (dayMatches, now = Date.now()) =>
+  dayMatches.some((m) => m.finished) && dayMatches.every((m) => m.finished || isPostponed(m, dayMatches, now));
+
+/** Entfallen: nicht beendet, Anstoß mehr als 60 Tage her – wird nicht mehr erwartet. */
+export const isCancelled = (m, now = Date.now()) => !m.finished && m.kickoff != null && now - m.kickoff > ENTFALLEN_MS;
 
 /**
  * Der Spieltag, der gerade läuft: mindestens ein Spiel hat begonnen oder ist beendet und mindestens ein Spiel steht noch aus

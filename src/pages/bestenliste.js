@@ -1,7 +1,7 @@
 import { listRounds, saveRoundSummary } from '../db.js';
 import { esc, sortTh } from '../util.js';
 import { normName, samePerson, roundLabel } from '../halbserie.js';
-import { computeOverview, computeSummary, summaryStale } from '../overview.js';
+import { computeOverview, computeSummary, summaryStale, summaryChanged } from '../overview.js';
 import { pointsCardHtml } from './punkte.js';
 
 const fmt = (n) => n.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -12,10 +12,11 @@ export async function renderBestenliste(app, session) {
   // Abgeschlossene Halbserien tragen ihre fertige Tabelle (`summary`) im Dokument: dann sind keine weiteren Lesezugriffe nötig.
   // Fehlt sie (neue Halbserie), wird sie berechnet und – als Admin – gespeichert; alle gleichzeitig.
   const played = (await Promise.all(rounds.map(async (meta) => {
-    let rows = summaryStale(meta.summary) ? null : meta.summary.map((x) => ({ name: x.n, total: x.t, rank: x.r, bp: x.bp, bd: x.bd, dm: x.dm, pd: x.pd }));
+    let rows = summaryStale(meta.summary, meta.summaryOpen) ? null : meta.summary.map((x) => ({ name: x.n, total: x.t, rank: x.r, bp: x.bp, bd: x.bd, dm: x.dm, pd: x.pd }));
     if (!rows) {
-      rows = await computeSummary(meta, { canWrite: session.isAdmin }); // null = noch nicht abgeschlossen
-      if (rows && session.isAdmin) saveRoundSummary(meta.id, rows).catch(() => {});
+      const s = await computeSummary(meta, { canWrite: session.isAdmin }); // null = noch nicht abgeschlossen
+      rows = s?.rows ?? null;
+      if (s && session.isAdmin && summaryChanged(meta, s)) saveRoundSummary(meta.id, s.rows, s.openKeys).catch(() => {});
     }
     return rows ? { liga: meta.liga ?? null, jahr: meta.jahr, label: roundLabel(meta), rows } : null;
   }))).filter(Boolean); // { liga, jahr, rows } je abgeschlossener Halbserie

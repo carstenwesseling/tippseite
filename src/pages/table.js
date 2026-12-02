@@ -2,13 +2,18 @@ import { getRound, getSeasonMatches, listRoundIndex } from '../db.js';
 import { buildTable } from '../scoring.js';
 import { esc, $, sortTh, focusKey, restoreFocus } from '../util.js';
 import { roundLabel, compareRounds } from '../halbserie.js';
-import { matchState, currentSpieltag, needsPolling, liveSpieltage, mergeSpieltag, fetchSpieltag, fetchLastChange } from '../openliga.js';
+import { matchState, currentSpieltag, needsPolling, liveSpieltage, mergeSpieltag, fetchSpieltag, fetchLastChange, dayComplete, isCancelled } from '../openliga.js';
 import { hasTips, spieleHref } from './spiele.js';
 
 /** Ergebnisse + Spieltage einer Halbserie aus API-Spielen ableiten (Fallback: Ergebnisse aus der Excel-Datei). */
-export function resolveResults(round, apiMatches, { live = false, completeDaysOnly = false } = {}) {
+/**
+ * Ergebnisse einer Halbserie aus OpenLigaDB (sonst Chronik bzw. Excel-Fallback).
+ * `complete`: alle Spieltage abgeschlossen (Nachholspiele halten nicht auf); `openKeys`: noch erwartete, unbeendete Spiele.
+ * `completeDaysOnly` (Bestenliste): nur Ergebnisse abgeschlossener Spieltage; ein Nachholspiel zählt, sobald es beendet ist.
+ */
+export function resolveResults(round, apiMatches, { live = false, completeDaysOnly = false, now = Date.now() } = {}) {
   if (round.kind === 'chronik') { // Punkte je Spieltag stehen direkt bei den Spielern
-    return { source: 'Chronik (Punkte je Spieltag)', spieltage: round.spieltage ?? [], results: [], matches: [] };
+    return { source: 'Chronik (Punkte je Spieltag)', spieltage: round.spieltage ?? [], results: [], matches: [], complete: true, openKeys: [] };
   }
   const byKey = new Map((apiMatches ?? []).map((m) => [m.key, m]));
   const inRound = round.order.map((o) => byKey.get(o.key)).filter(Boolean);
@@ -24,10 +29,13 @@ export function resolveResults(round, apiMatches, { live = false, completeDaysOn
       }),
       matches: inRound,
     };
-    if (completeDaysOnly) { // Bestenliste: erst nach einem vollständig beendeten Spieltag aktualisieren
-      const open = new Set(inRound.filter((m) => !m.finished).map((m) => m.spieltag));
-      out.results = out.results.filter((r) => !open.has(r.spieltag));
-    }
+    const byDay = new Map();
+    for (const m of inRound) byDay.set(m.spieltag, [...(byDay.get(m.spieltag) ?? []), m]);
+    const doneDays = new Set([...byDay].filter(([, ms]) => dayComplete(ms, now)).map(([d]) => d));
+    out.complete = out.spieltage.every((d) => doneDays.has(d));
+    out.openKeys = inRound.filter((m) => !m.finished && !isCancelled(m, now)).map((m) => m.key);
+    // Bestenliste: erst nach einem abgeschlossenen Spieltag aktualisieren (Nachholspiele zählen, sobald sie beendet sind)
+    if (completeDaysOnly) out.results = out.results.filter((r) => doneDays.has(r.spieltag));
     return out;
   }
   const blocks = [...new Set(round.order.map((o) => o.block))].sort((a, b) => a - b);
@@ -36,6 +44,8 @@ export function resolveResults(round, apiMatches, { live = false, completeDaysOn
     spieltage: blocks,
     results: round.excelResults.map((r) => ({ key: r.key, spieltag: r.block, h: r.h, g: r.g })),
     matches: [],
+    complete: true,
+    openKeys: [],
   };
 }
 
@@ -93,7 +103,10 @@ export async function renderTable(app, session, id) {
   const tipsOf = (name) => hasTips(round, round.players.find((p) => p.name === name));
   const val = (r, d) => (played.has(d) ? (r.perDay[d] ?? 0) : null);
   // Alleiniger Spieltagssieger (nur ein Spieler mit der Höchstzahl) an einem abgeschlossenen Spieltag
-  const dayDone = (d) => !(matches ?? []).some((m) => m.spieltag === d && !m.finished);
+  const dayDone = (d) => { // Nachholspiele halten nicht auf; ohne Spiele (Chronik) gilt der Spieltag als abgeschlossen
+    const ms = (matches ?? []).filter((m) => m.spieltag === d);
+    return !ms.length || dayComplete(ms);
+  };
   const isSolo = (v, d) => v != null && v > 0 && v === dayMax[d] && dayDone(d) && d !== cur && table.filter((x) => (x.perDay[d] ?? 0) === dayMax[d]).length === 1;
   const isBest = (v, d) => v != null && v > 0 && v === dayMax[d];
   const stand = round.kind === 'chronik' ? 'Chronik' : api ? new Date(api.updatedAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '–';

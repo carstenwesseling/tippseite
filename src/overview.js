@@ -18,8 +18,8 @@ export async function computeOverview(rounds, { canWrite = false } = {}) {
   const matchesOf = (jahr) => getSeasonCached(jahr, { canWrite }).then((r) => r?.matches ?? null);
   return Promise.all(rounds.map(async (meta) => {
     const [round, matches] = await Promise.all([getRoundCached(meta), matchesOf(meta.jahr)]);
-    const { spieltage, results, matches: roundMatches } = resolveResults(round, matches, { completeDaysOnly: true });
-    return { round, spieltage, table: buildTable(round.players, results, spieltage), played: results.length, complete: roundMatches.every((m) => m.finished) };
+    const { spieltage, results, complete } = resolveResults(round, matches, { completeDaysOnly: true });
+    return { round, spieltage, table: buildTable(round.players, results, spieltage), played: results.length, complete };
   }));
 }
 
@@ -30,15 +30,16 @@ export function rowOfMember(member, table) {
 }
 
 /**
- * Berechnet die Tabelle einer Halbserie; `null`, solange sie nicht abgeschlossen ist (nicht alle Spiele beendet).
- * @returns {Promise<Array<{name:string,total:number,rank:number}>|null>}
+ * Berechnet die Tabelle einer Halbserie; `null`, solange sie nicht abgeschlossen ist (nicht alle Spieltage gespielt).
+ * Nachholspiele halten nicht auf: Sie stehen in `openKeys` und zählen, sobald sie beendet sind.
+ * @returns {Promise<{rows:Array<{name:string,total:number,rank:number}>, openKeys:string[]}|null>}
  */
 export async function computeSummary(meta, { canWrite = false } = {}) {
   const [round, api] = await Promise.all([getRoundCached(meta), getSeasonCached(meta.jahr, { canWrite })]);
   if (!round) return null;
-  const { spieltage, results, matches } = resolveResults(round, api?.matches, { completeDaysOnly: true });
-  if (!matches.every((m) => m.finished)) return null;
-  return withBestDay(buildTable(round.players, results, spieltage));
+  const { spieltage, results, complete, openKeys } = resolveResults(round, api?.matches, { completeDaysOnly: true });
+  if (!complete) return null;
+  return { rows: withBestDay(buildTable(round.players, results, spieltage)), openKeys };
 }
 
 /**
@@ -57,8 +58,15 @@ export const withBestDay = (rows) => {
   });
 };
 
-/** Fehlen in einer gespeicherten Tabelle die Bestwerte je Spieltag (ältere Version), muss sie neu berechnet werden. */
-export const summaryStale = (summary) => !summary || summary.some((x) => x.pd == null || x.dm == null);
+/**
+ * Muss die gespeicherte Tabelle neu berechnet werden? Ja, wenn sie fehlt, die Bestwerte je Spieltag fehlen (ältere Version)
+ * oder beim Speichern noch Nachholspiele offen waren (`summaryOpen`).
+ */
+export const summaryStale = (summary, open = []) => !summary || summary.some((x) => x.pd == null || x.dm == null) || open.length > 0;
+
+/** Neu berechnete Tabelle speichern? Nur wenn die gespeicherte veraltet ist oder sich die offenen Nachholspiele geändert haben. */
+export const summaryChanged = (meta, computed) => summaryStale(meta.summary)
+  || JSON.stringify(computed.openKeys) !== JSON.stringify(meta.summaryOpen ?? []);
 
 /**
  * Berechnet und speichert die Tabellen aller abgeschlossenen Halbserien, die noch keine haben (einmalige Nachberechnung).
@@ -66,12 +74,12 @@ export const summaryStale = (summary) => !summary || summary.some((x) => x.pd ==
  */
 export async function backfillSummaries(onProgress = () => {}) {
   const rounds = await listRounds();
-  const todo = rounds.filter((r) => summaryStale(r.summary));
+  const todo = rounds.filter((r) => summaryStale(r.summary, r.summaryOpen));
   let saved = 0;
   let open = 0;
   for (const meta of todo) {
-    const rows = await computeSummary(meta, { canWrite: true });
-    if (rows) { await saveRoundSummary(meta.id, rows); saved++; } else open++;
+    const s = await computeSummary(meta, { canWrite: true });
+    if (s) { if (summaryChanged(meta, s)) await saveRoundSummary(meta.id, s.rows, s.openKeys); saved++; } else open++;
     onProgress({ done: saved + open, total: todo.length });
   }
   return { saved, open, existing: rounds.length - todo.length };
