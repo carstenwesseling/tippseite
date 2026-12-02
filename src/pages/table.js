@@ -2,13 +2,48 @@ import { getRound, getSeasonMatches, listRoundIndex } from '../db.js';
 import { buildTable } from '../scoring.js';
 import { esc, $, sortTh, focusKey, restoreFocus } from '../util.js';
 import { roundLabel, compareRounds } from '../halbserie.js';
-import { matchState, currentSpieltag, needsPolling, liveSpieltage, mergeSpieltag, fetchSpieltag, fetchLastChange } from '../openliga.js';
+import { matchState, currentSpieltag, needsPolling, liveSpieltage, mergeSpieltag, fetchSpieltag, fetchLastChange, dayComplete, isCancelled } from '../openliga.js';
 import { hasTips, spieleHref } from './spiele.js';
 
 /** Ergebnisse + Spieltage einer Halbserie aus API-Spielen ableiten (Fallback: Ergebnisse aus der Excel-Datei). */
-export function resolveResults(round, apiMatches, { live = false, completeDaysOnly = false } = {}) {
+/** Von der Verwaltung festgelegter letzter gewerteter Spieltag (Halbserie vorzeitig beendet) oder null. */
+export const endDayOf = (round) => (Number.isInteger(round?.endDay) && round.endDay > 0 ? round.endDay : null);
+
+/**
+ * Ergebnisse einer Halbserie aus OpenLigaDB (sonst Chronik bzw. Excel-Fallback).
+ * `complete`: alle Spieltage abgeschlossen (Nachholspiele halten nicht auf); `openKeys`: noch erwartete, unbeendete Spiele;
+ * `doneDays`: abgeschlossene Spieltage.
+ * `completeDaysOnly` (Bestenliste): nur Ergebnisse abgeschlossener Spieltage; ein Nachholspiel zählt, sobald es beendet ist.
+ * Hat die Verwaltung die Halbserie beendet (`endDay`), ist das endgültig: Es zählen nur die Spieltage bis dahin und nur die
+ * Spiele, die beim Beenden schon beendet waren. Damals offene Spiele (`endExcluded`, z. B. die Sonntagsspiele) zählen
+ * nie mehr, auch wenn sie später gespielt werden. Die Halbserie gilt als abgeschlossen, nichts ist mehr offen.
+ */
+export function resolveResults(round, apiMatches, opts = {}) {
+  const out = resolveAll(round, apiMatches, opts);
+  const end = endDayOf(round);
+  if (end === null) return out;
+  const keep = (d) => d <= end;
+  const excluded = new Set(round.endExcluded ?? []);
+  const matches = out.matches.filter((m) => keep(m.spieltag) && !excluded.has(m.key));
+  // Bestenliste (OpenLigaDB): alle beim Beenden schon beendeten Spiele der gewerteten Spieltage
+  const results = opts.completeDaysOnly && matches.length
+    ? matches.filter((m) => m.finished).map((m) => ({ key: m.key, spieltag: m.spieltag, h: m.h, g: m.g }))
+    : out.results.filter((r) => keep(r.spieltag) && !excluded.has(r.key));
+  return {
+    ...out,
+    spieltage: out.spieltage.filter(keep),
+    results,
+    matches,
+    complete: true,
+    openKeys: [], // endgültig beendet: nichts wird mehr nachgetragen
+    doneDays: out.doneDays.filter(keep),
+    endDay: end,
+  };
+}
+
+function resolveAll(round, apiMatches, { live = false, completeDaysOnly = false, now = Date.now() } = {}) {
   if (round.kind === 'chronik') { // Punkte je Spieltag stehen direkt bei den Spielern
-    return { source: 'Chronik (Punkte je Spieltag)', spieltage: round.spieltage ?? [], results: [], matches: [] };
+    return { source: 'Chronik (Punkte je Spieltag)', spieltage: round.spieltage ?? [], results: [], matches: [], complete: true, openKeys: [], doneDays: round.spieltage ?? [] };
   }
   const byKey = new Map((apiMatches ?? []).map((m) => [m.key, m]));
   const inRound = round.order.map((o) => byKey.get(o.key)).filter(Boolean);
@@ -24,10 +59,14 @@ export function resolveResults(round, apiMatches, { live = false, completeDaysOn
       }),
       matches: inRound,
     };
-    if (completeDaysOnly) { // Bestenliste: erst nach einem vollständig beendeten Spieltag aktualisieren
-      const open = new Set(inRound.filter((m) => !m.finished).map((m) => m.spieltag));
-      out.results = out.results.filter((r) => !open.has(r.spieltag));
-    }
+    const byDay = new Map();
+    for (const m of inRound) byDay.set(m.spieltag, [...(byDay.get(m.spieltag) ?? []), m]);
+    const doneDays = new Set([...byDay].filter(([, ms]) => dayComplete(ms, now)).map(([d]) => d));
+    out.complete = out.spieltage.every((d) => doneDays.has(d));
+    out.doneDays = out.spieltage.filter((d) => doneDays.has(d));
+    out.openKeys = inRound.filter((m) => !m.finished && !isCancelled(m, now)).map((m) => m.key);
+    // Bestenliste: erst nach einem abgeschlossenen Spieltag aktualisieren (Nachholspiele zählen, sobald sie beendet sind)
+    if (completeDaysOnly) out.results = out.results.filter((r) => doneDays.has(r.spieltag));
     return out;
   }
   const blocks = [...new Set(round.order.map((o) => o.block))].sort((a, b) => a - b);
@@ -36,6 +75,9 @@ export function resolveResults(round, apiMatches, { live = false, completeDaysOn
     spieltage: blocks,
     results: round.excelResults.map((r) => ({ key: r.key, spieltag: r.block, h: r.h, g: r.g })),
     matches: [],
+    complete: true,
+    openKeys: [],
+    doneDays: blocks,
   };
 }
 
@@ -93,7 +135,10 @@ export async function renderTable(app, session, id) {
   const tipsOf = (name) => hasTips(round, round.players.find((p) => p.name === name));
   const val = (r, d) => (played.has(d) ? (r.perDay[d] ?? 0) : null);
   // Alleiniger Spieltagssieger (nur ein Spieler mit der Höchstzahl) an einem abgeschlossenen Spieltag
-  const dayDone = (d) => !(matches ?? []).some((m) => m.spieltag === d && !m.finished);
+  const dayDone = (d) => { // Nachholspiele halten nicht auf; ohne Spiele (Chronik) gilt der Spieltag als abgeschlossen
+    const ms = (matches ?? []).filter((m) => m.spieltag === d);
+    return !ms.length || dayComplete(ms);
+  };
   const isSolo = (v, d) => v != null && v > 0 && v === dayMax[d] && dayDone(d) && d !== cur && table.filter((x) => (x.perDay[d] ?? 0) === dayMax[d]).length === 1;
   const isBest = (v, d) => v != null && v > 0 && v === dayMax[d];
   const stand = round.kind === 'chronik' ? 'Chronik' : api ? new Date(api.updatedAt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '–';
@@ -102,6 +147,7 @@ export async function renderTable(app, session, id) {
     : lastPlayed
     ? `Stand ${stand} · ${results.length} Spiele · Spieltag ${lastPlayed} von ${Math.max(...spieltage)}${cur !== null ? ` · Spieltag ${cur} läuft${liveCount ? ` (${liveCount} live)` : ''}` : ''}`
     : `Stand ${stand} · noch keine Ergebnisse`;
+  const endNote = endDayOf(round) ? ` · beendet nach Spieltag ${endDayOf(round)}` : '';
 
   const options = [...(rounds.length ? rounds : [round])].sort(compareRounds).map((r) => `<option value="${esc(r.id)}"${r.id === id ? ' selected' : ''}>${esc(roundLabel(r))}</option>`).join('');
 
@@ -180,7 +226,7 @@ export async function renderTable(app, session, id) {
     <div class="gut head">
       <div class="hl">
         <label class="title"><select id="round" aria-label="Halbserie wählen">${options}</select></label>
-        <div class="meta">${esc(meta)}</div>
+        <div class="meta">${esc(meta + endNote)}</div>
       </div>
       <div class="seg" role="group" aria-label="Ansicht"><button data-v="tabelle" aria-pressed="true">Tabelle</button><button data-v="platzierung" aria-pressed="false">Platzierung</button></div>
     </div>

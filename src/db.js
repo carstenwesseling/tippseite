@@ -109,9 +109,26 @@ export async function saveRound({ jahr, typ, order, excelResults, players, kind,
  * Speichert die fertige Tabelle einer abgeschlossenen Halbserie (`summary`: [{ n: Name, t: Punkte, r: Rang, bp: Bestwert an einem Spieltag, bd: dieser Spieltag, dm: Anzahl Tageshöchstwerte, pd: { Spieltag: Punkte } }, …]; Firestore kennt keine verschachtelten Arrays) im Halbserien-Dokument.
  * Die Bestenliste liest dann nur noch die Halbserien-Dokumente statt aller Spieler und Ergebnisse.
  */
-export async function saveRoundSummary(id, rows) {
+export async function saveRoundSummary(id, rows, openKeys = []) {
   forget('rounds');
-  await updateDoc(doc(db, 'rounds', id), { summary: rows.map((r) => ({ n: r.name, t: r.total, r: r.rank, bp: r.bp ?? 0, bd: r.bd ?? 0, dm: r.dm ?? 0, pd: r.pd ?? {} })) });
+  await updateDoc(doc(db, 'rounds', id), {
+    summary: rows.map((r) => ({ n: r.name, t: r.total, r: r.rank, bp: r.bp ?? 0, bd: r.bd ?? 0, dm: r.dm ?? 0, pd: r.pd ?? {} })),
+    summaryOpen: openKeys, // beim Speichern noch offene Nachholspiele: dann wird die Tabelle neu berechnet, bis sie gespielt sind
+  });
+}
+
+/**
+ * Nur Admins: Halbserie endgültig beenden (`endDay` = letzter gewerteter Spieltag; `excluded` = Spiele bis dahin, die noch
+ * offen sind und nie mehr zählen) oder mit `null` wieder öffnen. Die gespeicherte Tabelle wird verworfen.
+ */
+export async function setRoundEnd(id, endDay, excluded = []) {
+  clearCache();
+  await updateDoc(doc(db, 'rounds', id), {
+    endDay: endDay ?? deleteField(),
+    endExcluded: endDay ? excluded : deleteField(),
+    endedAt: endDay ? Date.now() : deleteField(),
+    summary: deleteField(), summaryOpen: deleteField(),
+  });
 }
 
 async function writePlayers(roundId, players) {
@@ -134,7 +151,7 @@ async function writePlayers(roundId, players) {
 export async function addStatsToRound(roundId, rows, alias = {}) {
   clearCache();
   const snap = await getDocs(collection(db, 'rounds', roundId, 'players'));
-  await updateDoc(doc(db, 'rounds', roundId), { summary: deleteField() });
+  await updateDoc(doc(db, 'rounds', roundId), { summary: deleteField(), summaryOpen: deleteField() });
   const byName = new Map(snap.docs.map((d) => [normName(samePerson(d.data().name)), d.ref]));
   const ops = [];
   const unmatched = [];
@@ -166,7 +183,7 @@ export async function addPlayersToRound(roundId, { players, order, excelResults 
   if (!round.exists()) throw new Error('Halbserie nicht gefunden.');
   await writePlayers(roundId, players);
   const count = (await getDocs(collection(db, 'rounds', roundId, 'players'))).size;
-  const patch = { playerCount: count, summary: deleteField() };
+  const patch = { playerCount: count, summary: deleteField(), summaryOpen: deleteField() };
   const r = round.data();
   if (!r.order?.length && order?.length) patch.order = order;
   if (!r.excelResults?.length && excelResults?.length) patch.excelResults = excelResults;

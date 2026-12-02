@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { berlinMs, seasonOver, liveSpieltage, mergeSpieltag, mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
+import { berlinMs, seasonOver, liveSpieltage, mergeSpieltag, isPostponed, dayComplete, isCancelled, mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
 
 const H = 3600e3;
 const NOW = Date.parse('2026-11-22T16:00:00Z');
@@ -98,5 +98,33 @@ describe('Live-Abfrage je Spieltag', () => {
     expect(r.find((x) => x.key === 'a').h).toBe(2);
     expect(r.find((x) => x.key === 'b')).toBe(ms[1]);
     expect(mergeSpieltag(ms, 13, [])).toBe(ms); // leere Antwort: nichts verwerfen
+  });
+});
+
+describe('Nachholspiele', () => {
+  const T = (s) => Date.parse(s);
+  const now = T('2026-12-10T12:00:00Z');
+  const fin = (k) => ({ key: k, spieltag: 13, finished: true, kickoff: T('2026-12-05T14:30:00Z') });
+  it('weit verlegtes Spiel ist ein Nachholspiel, der Sonntag nicht', () => {
+    const sonntag = { key: 's', spieltag: 13, finished: false, kickoff: T('2026-12-07T16:30:00Z') };
+    const verlegt = { key: 'v', spieltag: 13, finished: false, kickoff: T('2027-02-10T19:30:00Z') };
+    const day = [fin('a'), fin('b'), sonntag, verlegt];
+    expect(isPostponed(verlegt, day, T('2026-12-06T12:00:00Z'))).toBe(true);
+    expect(isPostponed(sonntag, day, T('2026-12-06T12:00:00Z'))).toBe(false);
+    expect(dayComplete(day, T('2026-12-06T12:00:00Z'))).toBe(false); // Sonntag fehlt noch
+    expect(dayComplete([fin('a'), fin('b'), verlegt], now)).toBe(true);
+  });
+  it('ohne Anstoßzeit oder lange ohne Ergebnis: Nachholspiel; nichts beendet: nicht abgeschlossen', () => {
+    expect(isPostponed({ finished: false, kickoff: null }, [], now)).toBe(true);
+    expect(isPostponed({ finished: false, kickoff: T('2026-12-01T14:30:00Z') }, [], now)).toBe(true);
+    expect(isPostponed(fin('a'), [], now)).toBe(false);
+    expect(dayComplete([{ finished: false, kickoff: T('2026-12-12T14:30:00Z') }], now)).toBe(false);
+    expect(dayComplete([], now)).toBe(false);
+  });
+  it('entfallen nach 60 Tagen ohne Ergebnis', () => {
+    expect(isCancelled({ finished: false, kickoff: T('2026-09-01T14:30:00Z') }, now)).toBe(true);
+    expect(isCancelled({ finished: false, kickoff: T('2026-11-01T14:30:00Z') }, now)).toBe(false);
+    expect(isCancelled({ finished: false, kickoff: null }, now)).toBe(false);
+    expect(isCancelled({ finished: true, kickoff: T('2026-01-01T14:30:00Z') }, now)).toBe(false);
   });
 });

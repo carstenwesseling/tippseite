@@ -5,13 +5,26 @@ import { renderHome } from './pages/home.js';
 import { renderTable, stopPolling } from './pages/table.js';
 import { renderSpiele } from './pages/spiele.js';
 import { renderBestenliste, renderBestenlisteMember } from './pages/bestenliste.js';
-import { renderAdmin } from './pages/admin.js';
-import { renderMembers, renderMember } from './pages/members.js';
 import { renderTippen } from './pages/tippen.js';
 import { renderTippfete } from './pages/tippfete.js';
-import { renderTippfeteAdmin } from './pages/tippfeteadmin.js';
-import { renderTipAdmin } from './pages/tipadmin.js';
-import { renderBenutzer } from './pages/benutzer.js';
+
+// Verwaltungsseiten erst beim Öffnen laden: Sie bringen u. a. die Excel-Bibliothek mit, die Besucher nicht brauchen.
+const adminPages = {
+  upload: () => import('./pages/admin.js'),
+  members: () => import('./pages/members.js'),
+  tippen: () => import('./pages/tipadmin.js'),
+  tippfete: () => import('./pages/tippfeteadmin.js'),
+  benutzer: () => import('./pages/benutzer.js'),
+};
+
+// Nach einem neuen Deploy gibt es die nachzuladenden Dateien der alten Version nicht mehr: einmal neu laden.
+addEventListener('vite:preloadError', (e) => {
+  let again = false;
+  try { again = sessionStorage.getItem('reload-after-deploy') === '1'; sessionStorage.setItem('reload-after-deploy', '1'); } catch { /* ohne Speicher: nicht neu laden */ again = true; }
+  if (again) return; // schon einmal neu geladen: Fehler normal anzeigen
+  e.preventDefault();
+  location.reload();
+});
 
 export const session = { user: null, isAdmin: false, isOwner: false, name: '' };
 
@@ -46,16 +59,17 @@ async function route() {
     else if (page === 'bestenliste') await renderBestenliste(app, session);
     else if (page === 'tippfete') await renderTippfete(app, session);
     else if (page === 'tippen') await renderTippen(app, session);
-    else if (page === 'admin' && id === 'tippfete') await renderTippfeteAdmin(app, session);
-    else if (page === 'admin' && id === 'tippen') await renderTipAdmin(app, session);
-    else if (page === 'admin' && id === 'benutzer') await renderBenutzer(app, session);
-    else if (page === 'admin' && id === 'mitglieder') await renderMembers(app, session);
-    else if (page === 'admin' && id === 'mitglied' && id2) await renderMember(app, session, decodeURIComponent(id2));
-    else if (page === 'admin') await renderAdmin(app, session);
+    else if (page === 'admin' && id === 'tippfete') await (await adminPages.tippfete()).renderTippfeteAdmin(app, session);
+    else if (page === 'admin' && id === 'tippen') await (await adminPages.tippen()).renderTipAdmin(app, session);
+    else if (page === 'admin' && id === 'benutzer') await (await adminPages.benutzer()).renderBenutzer(app, session);
+    else if (page === 'admin' && id === 'mitglieder') await (await adminPages.members()).renderMembers(app, session);
+    else if (page === 'admin' && id === 'mitglied' && id2) await (await adminPages.members()).renderMember(app, session, decodeURIComponent(id2));
+    else if (page === 'admin') await (await adminPages.upload()).renderAdmin(app, session);
     else if (page === 'spiele' && id && id2 && id3) await renderSpiele(app, session, decodeURIComponent(id), decodeURIComponent(id2), id3);
     else if (page === 'runde' && id) await renderTable(app, session, id);
     else await renderHome(app, session);
     if (seq === routeSeq) enableSort(app);
+    try { sessionStorage.removeItem('reload-after-deploy'); } catch { /* optional */ }
   } catch (e) {
     console.error(e);
     if (seq !== routeSeq) return;
