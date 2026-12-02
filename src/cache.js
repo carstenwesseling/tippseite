@@ -11,5 +11,8 @@ export const cached = (key, load) => {
   return p;
 };
 
+/** Verwirft einen einzelnen Eintrag. */
+export const forget = (key) => { memo.delete(key); };
+
 /** Verwirft den Cache (vor jedem Schreibzugriff auf Halbserien oder Ergebnisse). */
 export const clearCache = () => memo.clear();

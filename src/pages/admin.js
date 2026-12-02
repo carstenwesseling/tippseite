@@ -4,7 +4,7 @@ import { parseChronik, renameChronik } from '../chronik.js';
 import { fetchTeams } from '../openliga.js';
 import { BUNDESLIGA_FALLBACK } from '../teams.js';
 import {
-  saveRound, getRound, addPlayersToRound, addStatsToRound, deleteRound, deleteAllData, listRounds, getSeasonMatches, ensureMembers, listMembers, memberNames,
+  saveRound, getRound, addPlayersToRound, addStatsToRound, deleteRound, deleteAllData, listRounds, syncRoundIndex, getSeasonMatches, ensureMembers, listMembers, memberNames,
 } from '../db.js';
 import { detectHalbserie, nameFromFilename, roundCode, roundLabel, sameHalbserie, seasonShort, normName } from '../halbserie.js';
 import { buildTable } from '../scoring.js';
@@ -37,7 +37,8 @@ export const adminNav = (active) => `<h1>Verwaltung</h1>
 
 export async function renderAdmin(app, session, flash = '') {
   if (!adminGate(app, session)) return;
-  const rounds = await listRounds();
+  const rounds = await listRounds({ fresh: true });
+  syncRoundIndex(rounds).catch((e) => console.error('Halbserien-Index nicht aktualisiert:', e)); // legt den Index beim ersten Besuch an
   const now = new Date();
   const thisYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
   app.innerHTML = `

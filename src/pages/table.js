@@ -1,4 +1,4 @@
-import { getRound, getSeasonMatches, listRounds } from '../db.js';
+import { getRound, getSeasonMatches, listRoundIndex } from '../db.js';
 import { buildTable } from '../scoring.js';
 import { esc, $ } from '../util.js';
 import { roundLabel, compareRounds } from '../halbserie.js';
@@ -60,7 +60,7 @@ const IDLE_MS = 5 * 60 * 1000; // Spiele stehen noch aus: nur die Anzeige neu be
 export async function renderTable(app, session, id) {
   stopPolling();
   const token = pollToken;
-  const [round, rounds] = await Promise.all([getRound(id), listRounds().catch(() => [])]);
+  const [round, rounds] = await Promise.all([getRound(id), listRoundIndex().catch(() => [])]);
   if (!round) { app.innerHTML = '<div class="msg err">Halbserie nicht gefunden.</div>'; return; }
   let api = null, info = '';
   const load = async (live) => {
