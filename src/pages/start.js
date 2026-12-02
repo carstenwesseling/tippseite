@@ -10,6 +10,7 @@ import { buildTable } from '../scoring.js';
 import { shortName, officialName } from '../teams.js';
 import { roundLabel } from '../halbserie.js';
 import { esc, currentSeasonYear, focusKey, restoreFocus } from '../util.js';
+import { nameHtml } from '../fans.js';
 
 const LIVE_MS = 20 * 1000; // während Live-Spielen: „letzte Änderung“ bei OpenLigaDB prüfen
 const TZ = { timeZone: 'Europe/Berlin' };
@@ -92,9 +93,9 @@ export async function renderStart(app, session) {
     const w = winners;
     return w.solo
       ? `<section class="st-win solo" aria-label="Tipper des Spieltags"><div class="eyebrow">Tipper des ${w.day}. Spieltags</div>
-          <div class="who">${esc(w.names[0])}</div><div class="why">${w.points} Punkte · alleiniger Spieltagssieger${w.second ? ` (Zweitbester: ${w.second})` : ''}</div></section>`
+          <div class="who">${nameHtml(w.names[0])}</div><div class="why">${w.points} Punkte · alleiniger Spieltagssieger${w.second ? ` (Zweitbester: ${w.second})` : ''}</div></section>`
       : `<section class="st-win multi" aria-label="Bestes Ergebnis des Spieltags"><span class="pts">${w.points} Punkte</span>
-          bestes Ergebnis am ${w.day}. Spieltag: <b>${w.names.map(esc).join(', ')}</b></section>`;
+          bestes Ergebnis am ${w.day}. Spieltag: <b>${w.names.map(nameHtml).join(', ')}</b></section>`;
   };
 
   const card = (m) => {

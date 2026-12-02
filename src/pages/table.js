@@ -1,6 +1,7 @@
 import { getRound, getSeasonMatches, listRoundIndex } from '../db.js';
 import { buildTable } from '../scoring.js';
 import { esc, $, sortTh, focusKey, restoreFocus } from '../util.js';
+import { nameHtml } from '../fans.js';
 import { roundLabel, compareRounds } from '../halbserie.js';
 import { matchState, currentSpieltag, needsPolling, liveSpieltage, mergeSpieltag, fetchSpieltag, fetchLastChange, dayComplete, isCancelled } from '../openliga.js';
 import { hasTips, spieleHref } from './spiele.js';
@@ -170,7 +171,7 @@ export async function renderTable(app, session, id) {
   const th = (key, label, cls) => sortTh({ key, label, cls, on: sort.key === key, asc: sort.dir === 'asc' });
   const tableHtml = () => `<table><thead><tr>${th('rank', '#', 'c1')}${th('name', 'Name', 'c2')}${shown.map((d) => th(`d${d}`, d, `day${d === cur ? ' cur' : ''}`)).join('')}
     ${th('zwei', '2er', 'stat sep')}${th('eins', '1er', 'stat')}${th('total', 'Pkt', 'ct')}</tr></thead><tbody>${sortedRows().map((r) => `
-    <tr class="${r.rank <= 3 ? 'top' : ''} ${isMe(session, r.name) ? 'me' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2">${tipsOf(r.name) ? `<a class="nl" href="${spieleHref(id, r.name, 'alle')}" title="Alle getippten Spieltage von ${esc(r.name)}">${esc(r.name)}</a>` : esc(r.name)}</td>
+    <tr class="${r.rank <= 3 ? 'top' : ''} ${isMe(session, r.name) ? 'me' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2">${tipsOf(r.name) ? `<a class="nl" href="${spieleHref(id, r.name, 'alle')}" title="Alle getippten Spieltage von ${esc(r.name)}">${nameHtml(r.name)}</a>` : nameHtml(r.name)}</td>
     ${shown.map((d) => { const v = val(r, d); const c = d === cur ? ' cur' : ''; return v == null ? `<td class="day pend${c}">${r.totalOnly ? '-' : '·'}</td>` : `<td class="day ${isSolo(v, d) ? 'solo' : isBest(v, d) ? 'best' : ''}${c}">${tipsOf(r.name) ? `<a class="dl" href="${spieleHref(id, r.name, d)}" aria-label="${esc(r.name)}, Spieltag ${d}: ${v} Punkte, Spiele anzeigen">${v}</a>` : v}</td>`; }).join('')}
     <td class="stat sep">${r.zwei ?? '–'}</td><td class="stat">${r.eins ?? '–'}</td><td class="ct">${r.total}</td></tr>`).join('')}</tbody></table>`;
 
@@ -209,9 +210,9 @@ export async function renderTable(app, session, id) {
     const marks = sel.map((r) => { const i = table.indexOf(r); return `<circle class="pl-dot" cx="${x(day)}" cy="${y(ur[i][day])}" r="3.5" style="fill:${col(r.name)}"/>`; }).join('');
     const dls = shown.map((d, k) => `<text class="pl-dl${d === cur ? ' cur' : ''}" x="${x(k)}" y="37">${d}</text>`).join('') + `<text class="pl-cap" x="${L - 4}" y="15">Spieltag</text>`;
     const rows = table.map((r, i) => i).sort((a, b) => ur[a][day] - ur[b][day]).map((i) => { const r = table[i], dl = day ? cr[i][day - 1] - cr[i][day] : 0;
-      return `<div class="pl-row ${isMe(session, r.name) ? 'me' : ''}"><span class="pl-rk">${cr[i][day]}</span><span>${esc(r.name)}</span><em class="${dl > 0 ? 'up' : dl < 0 ? 'dn' : ''}">${dl > 0 ? `▲ ${dl}` : dl < 0 ? `▼ ${-dl}` : '–'}</em></div>`; }).join('');
+      return `<div class="pl-row ${isMe(session, r.name) ? 'me' : ''}"><span class="pl-rk">${cr[i][day]}</span><span>${nameHtml(r.name)}</span><em class="${dl > 0 ? 'up' : dl < 0 ? 'dn' : ''}">${dl > 0 ? `▲ ${dl}` : dl < 0 ? `▼ ${-dl}` : '–'}</em></div>`; }).join('');
     const allOn = table.every((r) => pick.names.has(r.name));
-    return `<div class="pl-bar"><button type="button" class="pl-arr l" data-dir="-1" aria-label="Chips nach links" hidden>‹</button><div class="pl-chips gut" role="group" aria-label="Mitspieler wählen"><button type="button" class="pl-chip pl-all" style="--c:var(--ink)" data-all="1" aria-pressed="${allOn}" title="Alle Mitspieler anzeigen bzw. zurück zur Standardauswahl"><i></i>Alle</button>${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${esc(r.name)}</button>`).join('')}</div><button type="button" class="pl-arr r" data-dir="1" aria-label="Chips nach rechts" hidden>›</button></div>
+    return `<div class="pl-bar"><button type="button" class="pl-arr l" data-dir="-1" aria-label="Chips nach links" hidden>‹</button><div class="pl-chips gut" role="group" aria-label="Mitspieler wählen"><button type="button" class="pl-chip pl-all" style="--c:var(--ink)" data-all="1" aria-pressed="${allOn}" title="Alle Mitspieler anzeigen bzw. zurück zur Standardauswahl"><i></i>Alle</button>${table.map((r) => `<button type="button" class="pl-chip" style="--c:${col(r.name)}" data-n="${esc(r.name)}" aria-pressed="${pick.names.has(r.name)}"><i></i>${nameHtml(r.name)}</button>`).join('')}</div><button type="button" class="pl-arr r" data-dir="1" aria-label="Chips nach rechts" hidden>›</button></div>
       <div class="pl-chart"><svg viewBox="0 0 ${W} ${H}" data-span="${span}" role="img" aria-label="Platzierungsverlauf je Spieltag">${hits}${ticks}${lines}${ends}${marks}${dls}${hp}</svg><div class="pl-tip" hidden></div></div>
       <section class="pl-day"><div class="pl-dayhead">
         <button type="button" class="pl-step" data-step="-1" aria-label="Vorheriger Spieltag"${day === 0 ? ' aria-disabled="true"' : ''}>‹</button>

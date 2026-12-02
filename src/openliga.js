@@ -155,6 +155,14 @@ export async function fetchLastChange(jahr, spieltag, liga = 'bl1') {
   return String(await res.json());
 }
 
+/** Vereine einer Liga und Saison mit Logo-Link: [{ name, icon }] (bl1, bl2, bl3). Wirft bei Fehler. */
+export async function fetchTeamList(jahr, liga) {
+  const res = await fetch(`${BASE.replace('getmatchdata', 'getavailableteams')}/${liga}/${jahr}`);
+  if (!res.ok) throw new Error(`OpenLigaDB: HTTP ${res.status}`);
+  return (await res.json()).filter((t) => t.teamName).map((t) => ({ name: t.teamName, icon: t.teamIconUrl || '' }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
 /** Aktuelle Bundesliga-Vereine der Saison (offizielle Namen). Wirft bei Fehler. */
 export async function fetchTeams(jahr, liga = 'bl1') {
   const res = await fetch(`${BASE.replace('getmatchdata', 'getavailableteams')}/${liga}/${jahr}`);

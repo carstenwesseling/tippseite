@@ -1,6 +1,7 @@
 import { getRound, getSeasonMatches } from '../db.js';
 import { buildTable } from '../scoring.js';
 import { esc } from '../util.js';
+import { nameHtml } from '../fans.js';
 import { resolveResults } from './table.js';
 import { gamesByDay } from '../spiele.js';
 
@@ -63,7 +64,7 @@ export async function renderSpiele(app, session, roundId, name, day) {
 
   app.innerHTML = `<div class="sp">
     <a class="back" href="${back}" style="margin-inline:0">← Zur Tabelle</a>
-    <div class="sp-hero"><div class="who"><h2>${esc(name)}</h2><span class="rank" title="Platz in der Tabelle">Platz ${row.rank}</span></div>
+    <div class="sp-hero"><div class="who"><h2>${nameHtml(name)}</h2><span class="rank" title="Platz in der Tabelle">Platz ${row.rank}</span></div>
       <div class="what">${showAll ? `Alle bisher gespielten Spieltage (${playedDays.length})` : `Spieltag ${dayNo}`}${best ? ' · ★ Tagesbester' : ''}</div>
       <div class="big">${sum}<small>Punkte</small></div></div>
     <div class="sp-steps">
@@ -71,7 +72,7 @@ export async function renderSpiele(app, session, roundId, name, day) {
       <button type="button" class="sp-tgl" id="sp-all" aria-pressed="${showAll}"><i></i>alle gespielten Spieltage</button></div>
     ${groups.map(group).join('')}
     <p class="sp-more" style="margin-top:12px">Punkte: <b>2</b> exakt · <b>1</b> richtige Tendenz · <b>0</b> daneben${live ? ' · laufende Spiele zählen mit dem Zwischenstand' : ''}</p>
-    <div class="sp-pn"><a${prevP ? ` href="${link(prevP, showAll ? 'alle' : dayNo)}"` : ' class="na" aria-hidden="true"'}>${prevP ? `← ${esc(prevP)}` : '–'}</a><span class="lbl">Spieler</span><a${nextP ? ` href="${link(nextP, showAll ? 'alle' : dayNo)}"` : ' class="na" aria-hidden="true"'}>${nextP ? `${esc(nextP)} →` : '–'}</a></div>
+    <div class="sp-pn"><a${prevP ? ` href="${link(prevP, showAll ? 'alle' : dayNo)}"` : ' class="na" aria-hidden="true"'}>${prevP ? `← ${nameHtml(prevP)}` : '–'}</a><span class="lbl">Spieler</span><a${nextP ? ` href="${link(nextP, showAll ? 'alle' : dayNo)}"` : ' class="na" aria-hidden="true"'}>${nextP ? `${nameHtml(nextP)} →` : '–'}</a></div>
   </div>`;
   app.querySelector('#sp-all').addEventListener('click', () => { location.hash = link(name, toggleTo); });
   window.scrollTo(0, 0);

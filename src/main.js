@@ -3,6 +3,7 @@ import { getAdminInfo, getDelegate, getTipping } from './db.js';
 import { esc, $, enableSort } from './util.js';
 import { renderHome } from './pages/home.js';
 import { renderStart } from './pages/start.js';
+import { loadFans } from './fans.js';
 import { renderTable, stopPolling } from './pages/table.js';
 import { renderSpiele } from './pages/spiele.js';
 import { renderBestenliste, renderBestenlisteMember } from './pages/bestenliste.js';
@@ -55,6 +56,7 @@ async function route() {
     return;
   }
   app.innerHTML = '<p class="muted">Lade …</p>';
+  await loadFans(); // Vereinslogos hinter den Namen (gecacht, ohne Daten einfach keine)
   try {
     if (page === 'bestenliste' && id) await renderBestenlisteMember(app, session, decodeURIComponent(id));
     else if (page === 'bestenliste') await renderBestenliste(app, session);

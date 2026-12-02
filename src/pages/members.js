@@ -1,20 +1,30 @@
 import {
-  listRounds, listMembers, getMember, ensureMembers, saveMember, deleteMember,
+  listRounds, listMembers, getMember, ensureMembers, saveMember, deleteMember, setMemberFan,
 } from '../db.js';
+import { fetchTeamList } from '../openliga.js';
 import { computeOverview, rowOfMember } from '../overview.js';
 import { roundCode, roundLabel, normName } from '../halbserie.js';
 import { adminGate, adminNav } from './adminshell.js';
 import { pointsCardHtml } from './punkte.js';
-import { esc, $, sortTh, withBusy } from '../util.js';
+import { esc, $, sortTh, withBusy, currentSeasonYear } from '../util.js';
 import { confirmDialog } from '../dialog.js';
 
 const memberHref = (m) => `#/admin/mitglied/${encodeURIComponent(m.id)}`;
+const LIGEN = [['bl1', '1. Bundesliga'], ['bl2', '2. Bundesliga'], ['bl3', '3. Liga']];
+
+/** Vereine der ersten drei Ligen der laufenden Saison (je Liga null, wenn OpenLigaDB nicht erreichbar ist). */
+const loadLeagues = () => Promise.all(LIGEN.map(async ([liga, label]) =>
+  ({ label, teams: await fetchTeamList(currentSeasonYear(), liga).catch(() => null) })));
+
+const logoImg = (fan) => (fan?.icon ? `<img class="fan" src="${esc(fan.icon)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '');
 
 /** Übersicht: alle Mitglieder × alle Halbserien (Punkte und Rang). */
 export async function renderMembers(app, session, flash = '') {
   if (!adminGate(app, session)) return;
-  const [members, rounds] = await Promise.all([listMembers(), listRounds()]);
+  const [members, rounds, leagues] = await Promise.all([listMembers(), listRounds(), loadLeagues()]);
   const overview = await computeOverview(rounds, { canWrite: true });
+  const iconOf = new Map(leagues.flatMap((l) => (l.teams ?? []).map((t) => [t.name, t.icon])));
+  const leaguesMissing = leagues.some((l) => !l.teams);
 
   const rows = members.map((m) => {
     const cells = overview.map((o) => rowOfMember(m, o.table));
@@ -30,13 +40,25 @@ export async function renderMembers(app, session, flash = '') {
         <input id="newname" placeholder="Neues Mitglied, z. B. Meier,H." aria-label="Name des neuen Mitglieds" />
         <button id="add">Hinzufügen</button>
       </div>
-      <div class="muted">Neue Namen aus Excel-Uploads werden automatisch ergänzt. Zelle = Punkte (Rang) in der Halbserie.</div>
+      <div class="muted">Neue Namen aus Excel-Uploads werden automatisch ergänzt. Zelle = Punkte (Rang) in der Halbserie.
+        „Fan von“: Das Vereinslogo erscheint klein hinter dem Namen (Tabellen, Bestenliste, Startseite); gespeichert wird sofort.</div>
+      ${leaguesMissing ? '<div class="msg warn">Die Vereinsliste von OpenLigaDB ist gerade nicht (vollständig) erreichbar. Bisherige Zuordnungen bleiben erhalten.</div>' : ''}
+      <span id="fanmsg" class="muted" role="status"></span>
       <div id="matwrap">${members.length ? '' : '<div class="msg">Noch keine Mitglieder. Lade eine Excel-Datei hoch.</div>'}</div>
     </div>`;
 
   // Sortierbare Tabelle: Klick auf die Spaltenüberschrift sortiert, nochmaliger Klick kehrt die Richtung um.
   const sort = { key: 'name', dir: 1 };
-  const value = (r, key) => (key === 'name' ? r.m.name : key === 'count' ? r.count : key === 'sum' ? r.sum : r.cells[key]?.total ?? null);
+  const value = (r, key) => (key === 'name' ? r.m.name : key === 'fan' ? r.m.fan?.team ?? null : key === 'count' ? r.count : key === 'sum' ? r.sum : r.cells[key]?.total ?? null);
+  const fanSelect = (m) => {
+    const cur = m.fan?.team ?? '';
+    const known = leagues.some((l) => l.teams?.some((t) => t.name === cur));
+    const opt = (name) => `<option${name === cur ? ' selected' : ''}>${esc(name)}</option>`;
+    return `<select data-fan="${esc(m.id)}" aria-label="Fan von – ${esc(m.name)}"><option value="">–</option>
+      ${cur && !known ? `<option selected value="${esc(cur)}">(bisher) ${esc(cur)}</option>` : ''}
+      ${leagues.filter((l) => l.teams?.length).map((l) => `<optgroup label="${esc(l.label)}">${l.teams.map((t) => opt(t.name)).join('')}</optgroup>`).join('')}
+    </select>${logoImg(m.fan)}`;
+  };
   const drawTable = () => {
     const sorted = [...rows].sort((a, b) => {
       const va = value(a, sort.key);
@@ -47,22 +69,42 @@ export async function renderMembers(app, session, flash = '') {
     });
     const th = (key, html, title = '') => sortTh({ key: String(key), label: html, title, on: String(sort.key) === String(key), asc: sort.dir > 0 });
     $('#matwrap').innerHTML = `<div class="scroll"><table class="mat">
-      <thead><tr>${th('name', 'Name')}${overview.map((o, i) => th(i, esc(roundCode(o.round)), roundLabel(o.round))).join('')}
+      <thead><tr>${th('name', 'Name')}${th('fan', 'Fan von')}${overview.map((o, i) => th(i, esc(roundCode(o.round)), roundLabel(o.round))).join('')}
         ${th('count', 'Halbserien')}${th('sum', 'Punkte gesamt')}</tr></thead>
       <tbody>${sorted.map(({ m, cells, sum, count }) => `<tr>
-        <td><a href="${memberHref(m)}">${esc(m.name)}</a></td>
+        <td><a href="${memberHref(m)}">${esc(m.name)}</a></td><td class="fanc">${fanSelect(m)}</td>
         ${cells.map((c) => `<td>${c ? `${c.total} <span class="muted">(${c.rank}.)</span>` : '<span class="muted">–</span>'}</td>`).join('')}
         <td>${count}</td><td class="total">${sum}</td></tr>`).join('')}</tbody>
     </table></div>`;
     app.querySelectorAll('th[data-sort]').forEach((h) => h.addEventListener('click', () => {
       const k = h.dataset.sort;
-      const key = k === 'name' || k === 'count' || k === 'sum' ? k : Number(k);
+      const key = k === 'name' || k === 'fan' || k === 'count' || k === 'sum' ? k : Number(k);
       if (String(sort.key) === k) sort.dir = -sort.dir;
-      else { sort.key = key; sort.dir = key === 'name' ? 1 : -1; } // Zahlen zuerst absteigend (beste oben)
+      else { sort.key = key; sort.dir = key === 'name' || key === 'fan' ? 1 : -1; } // Zahlen zuerst absteigend (beste oben)
       drawTable();
     }));
   };
   if (members.length) drawTable();
+
+  // „Fan von“: Auswahl speichert sofort (Mitglied + öffentliche Zuordnung settings/fans)
+  $('#matwrap').addEventListener('change', async (e) => {
+    const sel = e.target.closest('select[data-fan]'); if (!sel) return;
+    const row = rows.find((r) => r.m.id === sel.dataset.fan); if (!row) return;
+    const team = sel.value;
+    const fan = team ? { team, icon: iconOf.get(team) ?? (row.m.fan?.team === team ? row.m.fan.icon : '') } : null;
+    const msg = $('#fanmsg');
+    sel.disabled = true; msg.textContent = 'Speichere …';
+    try {
+      await setMemberFan(row.m.id, fan);
+      if (fan) row.m.fan = fan; else delete row.m.fan;
+      msg.textContent = team ? `${row.m.name}: Fan von ${team} gespeichert.` : `${row.m.name}: kein Verein mehr hinterlegt.`;
+      drawTable();
+      $(`select[data-fan="${CSS.escape(row.m.id)}"]`)?.focus();
+    } catch (err) {
+      msg.textContent = `Speichern fehlgeschlagen: ${err.message}`;
+      sel.disabled = false;
+    }
+  });
 
   const add = () => {
     const name = $('#newname').value.trim();
