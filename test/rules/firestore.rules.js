@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, addDoc, collection } from 'firebase/firestore';
+import { doc, setDoc, getDoc, addDoc, collection } from 'firebase/firestore';
 
 let env;
 const DAY = 24 * 60 * 60 * 1000;
@@ -92,5 +92,15 @@ describe('Tipps abgeben', () => {
     await seed();
     await assertSucceeds(setDoc(tipDoc(guest(), 'Anna'), tip('Anna', { locked: false })));
     await assertSucceeds(setDoc(tipDoc(guest(), 'Anna'), tip('Anna')));
+  });
+});
+
+describe('Fan von (settings/fans)', () => {
+  it('öffentlich lesbar, schreiben nur Admins', async () => {
+    await seed();
+    const data = { byName: { 'anna': { team: 'Borussia Dortmund', icon: 'https://x/bvb.svg' } }, updatedAt: Date.now() };
+    await assertFails(setDoc(doc(guest(), 'settings', 'fans'), data));
+    await assertSucceeds(setDoc(doc(admin(), 'settings', 'fans'), data));
+    await assertSucceeds(getDoc(doc(guest(), 'settings', 'fans')));
   });
 });

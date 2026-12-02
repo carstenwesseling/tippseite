@@ -1,5 +1,6 @@
 import { listRounds, saveRoundSummary } from '../db.js';
 import { esc, sortTh } from '../util.js';
+import { nameHtml } from '../fans.js';
 import { normName, samePerson, roundLabel } from '../halbserie.js';
 import { computeOverview, computeSummary, summaryStale, summaryChanged } from '../overview.js';
 import { pointsCardHtml } from './punkte.js';
@@ -54,7 +55,7 @@ export async function renderBestenliste(app, session) {
   const bars = (rows, val, text, lo) => {
     const hi = Math.max(...rows.map(val), 0);
     const w = (r) => (hi > lo ? Math.max(2, ((val(r) - lo) / (hi - lo)) * 100) : 100);
-    return `<div class="hb">${rows.map((r) => `<a class="hb-r" href="#/bestenliste/${encodeURIComponent(r.name)}"><span class="hb-n">${esc(r.name)}</span><span class="hb-t"><i style="width:${w(r).toFixed(1)}%"></i></span><b>${text(r)}</b></a>`).join('')}</div>`;
+    return `<div class="hb">${rows.map((r) => `<a class="hb-r" href="#/bestenliste/${encodeURIComponent(r.name)}"><span class="hb-n">${nameHtml(r.name)}</span><span class="hb-t"><i style="width:${w(r).toFixed(1)}%"></i></span><b>${text(r)}</b></a>`).join('')}</div>`;
   };
   let all = [];
   let nRounds = 0;
@@ -91,7 +92,7 @@ export async function renderBestenliste(app, session) {
     const rankBy = (list, key) => { list.forEach((r, i) => { r.rang = i > 0 && list[i - 1][key] === r[key] ? list[i - 1].rang : i + 1; }); return list; }; // Gleichstand = gleicher Platz
     const byDay = rankBy([...bestDays].sort((a, b) => b.punkte - a.punkte || byName(a, b) || b.halbserie.localeCompare(a.halbserie) || a.spieltag - b.spieltag).slice(0, topN), 'punkte');
     const byMax = rankBy([...maxDays].sort((a, b) => b.anzahl - a.anzahl || byName(a, b)).slice(0, topN), 'anzahl');
-    const plist = (list, sub, val) => `<ol class="pl2">${list.map((r) => `<li class="${r.rang <= 3 ? 'top' : ''}"><span class="n">${r.rang}</span><a href="#/bestenliste/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b>${sub(r) ? `<small>${esc(sub(r))}</small>` : ''}</a><span class="v">${val(r)}</span></li>`).join('')}</ol>`;
+    const plist = (list, sub, val) => `<ol class="pl2">${list.map((r) => `<li class="${r.rang <= 3 ? 'top' : ''}"><span class="n">${r.rang}</span><a href="#/bestenliste/${encodeURIComponent(r.name)}"><b>${nameHtml(r.name)}</b>${sub(r) ? `<small>${esc(sub(r))}</small>` : ''}</a><span class="v">${val(r)}</span></li>`).join('')}</ol>`;
     const charts = rows.length ? `<div class="gut bctl"><label>Zeitraum von <select data-range="von">${opt(von)}</select></label><label>bis <select data-range="bis">${opt(bis)}</select></label>
       <label>Anzeige <select data-topn>${[[10, 'Top 10'], [15, 'Top 15'], [25, 'Top 25'], [50, 'Top 50'], [9999, 'Alle']].map(([v, l]) => `<option value="${v}"${v === topN ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="gut bcharts"><section><h2>Meiste Punkte</h2>${bars(byPts, (r) => r.total, (r) => r.total, 0)}</section>
@@ -104,7 +105,7 @@ export async function renderBestenliste(app, session) {
     ${charts}
     ${rows.length ? `<div class="wrap"><table class="best-tbl"><thead><tr><th class="c1">#</th>${th('name', 'c2', 'Name')}
       ${th('p1', 'stat', '1. Plätze')}${th('p2', 'stat', '2. Plätze')}${th('p3', 'stat', '3. Plätze')}${th('teilnahmen', 'stat', 'Teilnahmen')}${th('schnitt', 'stat', 'Schnitt')}${th('total', 'ct', 'Pkt')}</tr></thead><tbody>${rows.map((r) => `
-      <tr class="${r.rank <= 3 ? 'top' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2"><a href="#/bestenliste/${encodeURIComponent(r.name)}">${esc(r.name)}</a></td>
+      <tr class="${r.rank <= 3 ? 'top' : ''}"><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2"><a href="#/bestenliste/${encodeURIComponent(r.name)}">${nameHtml(r.name)}</a></td>
       <td class="stat">${r.p1}</td><td class="stat">${r.p2}</td><td class="stat">${r.p3}</td><td class="stat">${r.teilnahmen}</td><td class="stat">${fmt(r.schnitt)}</td><td class="ct">${r.total}</td></tr>`).join('')}</tbody></table></div>
       <div class="gut hint"><span>Schnitt = Gesamtpunkte ÷ Teilnahmen (Halbserien) · Plätze = Platzierungen über alle abgeschlossenen Halbserien der Liga (Gleichstand = gleicher Platz) · Nummerierung nach ${{ schnitt: 'Schnitt', total: 'Punkten', teilnahmen: 'Teilnahmen', p1: '1. Plätzen', p2: '2. Plätzen', p3: '3. Plätzen' }[rankKey]}; Klick auf eine Spaltenüberschrift sortiert neu, Klick auf einen Namen zeigt die Details</span></div>`
     : '<div class="msg">Noch keine Daten vorhanden.</div>'}`;
@@ -132,5 +133,5 @@ export async function renderBestenlisteMember(app, session, name) {
   const overview = await computeOverview(await listRounds(), { canWrite: session.isAdmin });
   const played = overview.filter((o) => o.complete).map((o) => ({ o, row: o.table.find((r) => normName(r.name) === key) })).filter((x) => x.row);
   const shown = played[0]?.row.name ?? name;
-  app.innerHTML = `<p class="back"><a href="#/bestenliste">← Bestenliste</a></p><h2 class="mname">${esc(shown)}</h2>${pointsCardHtml(played)}`;
+  app.innerHTML = `<p class="back"><a href="#/bestenliste">← Bestenliste</a></p><h2 class="mname">${nameHtml(shown)}</h2>${pointsCardHtml(played)}`;
 }

@@ -6,6 +6,7 @@ import { cached, clearCache, forget } from './cache.js';
 import { fetchSeason, seasonOver } from './openliga.js';
 import { roundCode, compareRounds, normName, samePerson, isPlaceholder } from './halbserie.js';
 import { kickoffOf, mergeKickoffs } from './tipstatus.js';
+import { buildFanIndex } from './fanindex.js';
 
 const STALE_MS = 15 * 60 * 1000;
 const staleSeasons = new Set(); // Saisons, deren Firestore-Cache für diesen Besucher veraltet war
@@ -304,9 +305,37 @@ export async function ensureMembers(names) {
 
 export async function saveMember(id, { name, aliases }) {
   await updateDoc(doc(db, 'members', id), { name, aliases });
+  await syncFans(); // Name/Aliase bestimmen, bei wem das Vereinslogo erscheint
 }
 
-export const deleteMember = (id) => deleteDoc(doc(db, 'members', id));
+export async function deleteMember(id) {
+  await deleteDoc(doc(db, 'members', id));
+  await syncFans();
+}
+
+// ---- „Fan von“ ----
+// members/{id}.fan = { team, icon } (nur Admins); settings/fans = { byName: { Name -> { team, icon } }, updatedAt } öffentlich lesbar,
+// damit die öffentlichen Seiten das Vereinslogo hinter den Namen zeigen können. Wird aus den Mitgliedern neu erzeugt.
+const FANS = () => doc(db, 'settings', 'fans');
+
+/** Öffentlich: Zuordnung Name -> Verein (leer, wenn noch nichts hinterlegt ist). */
+export async function getFans() {
+  const s = await getDoc(FANS());
+  return s.exists() ? s.data().byName ?? {} : {};
+}
+
+/** Nur Admins: settings/fans aus allen Mitgliedern (Name und Aliase) neu schreiben. */
+export async function syncFans() {
+  const byName = buildFanIndex(await listMembers());
+  await setDoc(FANS(), { byName, updatedAt: Date.now() });
+  forget('fans');
+}
+
+/** Nur Admins: Verein eines Mitglieds setzen ({ team, icon }) oder mit null entfernen. */
+export async function setMemberFan(id, fan) {
+  await updateDoc(doc(db, 'members', id), { fan: fan?.team ? { team: fan.team, ...(fan.icon ? { icon: fan.icon } : {}) } : deleteField() });
+  await syncFans();
+}
 
 // ---- Mitspieler der Tipprunde ("Tipper") ----
 // tippers/{id}: { name, aktiv, sendExcel } öffentlich lesbar (Namensliste im Tippformular); tipperMail/{id}: { email } nur für Admins.
