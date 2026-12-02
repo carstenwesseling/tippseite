@@ -32,6 +32,7 @@ Blätter `Namen`, `Ergebnisse`, `aktueller Stand`, `bezahlt…`, `… L2` werden
 - Halbserien heißen `25/26 H` (Hinrunde) bzw. `22/23 R` (Rückrunde); in Listen `2025/26 · Rückrunde · 57 Mitspieler`.
 - Saison und Typ werden aus dem Dateinamen erkannt (z. B. `rueckrunde2526.xlsm`, `Hinrunde 22-23`, `25_26_R`) und sind änderbar.
 - Hochgeladen werden kann eine ganze Datei oder einzelne Arbeitsblätter (mehrere Dateien gleichzeitig). Gibt es die Halbserie schon, werden Mitspieler hinzugefügt bzw. überschrieben. Heißt das Blatt nur „Tabelle1“, wird der Name aus dem Dateinamen genommen.
+- Startseite, Tabelle und Tippen lesen nur die kleine Halbserien-Liste `settings/roundIndex` statt aller Halbserien-Dokumente. Sie wird nach jedem Hochladen/Löschen aktualisiert und beim Öffnen der Verwaltung abgeglichen (beim ersten Mal angelegt); fehlt sie, werden wie bisher alle Halbserien gelesen.
 - Verwaltung → Mitglieder (nur Admins): neue Namen aus Uploads werden automatisch angelegt; Punkteübersicht je Mitglied und Halbserie. Nach Änderung der Regeln `firestore.rules` neu veröffentlichen (Sammlung `members`).
 
 ## Veröffentlichen (automatisch)

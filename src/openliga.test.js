@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { berlinMs, mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
+import { berlinMs, seasonOver, mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
 
 const H = 3600e3;
 const NOW = Date.parse('2026-11-22T16:00:00Z');
@@ -71,5 +71,14 @@ describe('berlinMs', () => {
   it('mapMatches nimmt ohne UTC-Angabe die Berliner Ortszeit', () => {
     const [m] = mapMatches([{ team1: { teamName: 'A' }, team2: { teamName: 'B' }, group: { groupOrderID: 1 }, matchDateTime: '2026-08-21T20:30:00', matchResults: [], goals: [] }]);
     expect(m.kickoff).toBe(Date.parse('2026-08-21T18:30:00Z'));
+  });
+});
+
+describe('seasonOver', () => {
+  it('nur wenn alle Spiele beendet sind', () => {
+    expect(seasonOver([{ finished: true }, { finished: true }])).toBe(true);
+    expect(seasonOver([{ finished: true }, { finished: false }])).toBe(false);
+    expect(seasonOver([])).toBe(false);
+    expect(seasonOver(null)).toBe(false);
   });
 });

@@ -2,12 +2,13 @@ import {
   collection, doc, deleteField, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, query, where, runTransaction,
 } from 'firebase/firestore';
 import { db } from './firebase.js';
-import { clearCache } from './cache.js';
-import { fetchSeason } from './openliga.js';
+import { cached, clearCache, forget } from './cache.js';
+import { fetchSeason, seasonOver } from './openliga.js';
 import { roundCode, compareRounds, normName, samePerson, isPlaceholder } from './halbserie.js';
 import { kickoffOf, mergeKickoffs } from './tipstatus.js';
 
 const STALE_MS = 15 * 60 * 1000;
+const staleSeasons = new Set(); // Saisons, deren Firestore-Cache für diesen Besucher veraltet war
 
 // ---- Admin ----
 /** Admin-Eintrag des Nutzers: null = kein Admin; sonst { owner, name }. Ein Eintrag mit `delegate: true` ist der zusätzliche Admin. */
@@ -41,10 +42,47 @@ export async function removeDelegate() {
 }
 
 // ---- Halbserien ----
-export async function listRounds() {
+async function loadRounds() {
   const snap = await getDocs(collection(db, 'rounds'));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(compareRounds);
 }
+
+/**
+ * Alle Halbserien-Dokumente samt fertiger Tabellen (`summary`, groß). Im Speicher gecacht (5 min, verworfen bei jedem
+ * Schreibzugriff); `fresh` liest neu. Wer nur die Liste braucht, nimmt `listRoundIndex`.
+ */
+export const listRounds = ({ fresh = false } = {}) => {
+  if (fresh) forget('rounds');
+  return cached('rounds', loadRounds).then((r) => [...r]);
+};
+
+// settings/roundIndex: { rounds: [Eckdaten je Halbserie], updatedAt } – kleine Liste für Startseite, Tabelle und Tippen,
+// damit dort nicht alle Halbserien-Dokumente mit ihren Tabellen geladen werden. Pflegen nur Admins (nach jedem Schreiben).
+const ROUND_INDEX = () => doc(db, 'settings', 'roundIndex');
+const META_KEYS = ['title', 'jahr', 'typ', 'liga', 'kind', 'playerCount', 'createdAt'];
+export const roundMeta = (r) => Object.fromEntries([['id', r.id], ...META_KEYS.filter((k) => r[k] != null).map((k) => [k, r[k]])]);
+
+/** Eckdaten aller Halbserien (neueste zuerst). Fehlt der Index, werden die Halbserien-Dokumente gelesen. */
+export const listRoundIndex = () => cached('roundIndex', async () => {
+  try {
+    const s = await getDoc(ROUND_INDEX());
+    if (s.exists() && Array.isArray(s.data().rounds)) return s.data().rounds.sort(compareRounds);
+  } catch { /* Index optional */ }
+  return (await listRounds()).map(roundMeta);
+}).then((r) => [...r]);
+
+/** Nur Admins: Index aus den Halbserien neu schreiben, falls er abweicht. `rounds` = bereits geladene Halbserien. */
+export async function syncRoundIndex(rounds) {
+  const want = (rounds ?? await listRounds({ fresh: true })).map(roundMeta).sort(compareRounds);
+  const s = await getDoc(ROUND_INDEX()).catch(() => null);
+  const have = s?.exists() ? s.data().rounds : null;
+  const key = (list) => JSON.stringify(list.map((m) => META_KEYS.reduce((o, k) => ({ ...o, [k]: m[k] ?? null }), { id: m.id })));
+  if (have && key(have) === key(want)) return false;
+  await setDoc(ROUND_INDEX(), { rounds: want, updatedAt: Date.now() });
+  forget('roundIndex');
+  return true;
+}
+const refreshIndex = () => syncRoundIndex().catch((e) => console.error('Halbserien-Index nicht aktualisiert:', e));
 
 export async function getRound(id) {
   const r = await getDoc(doc(db, 'rounds', id));
@@ -63,6 +101,7 @@ export async function saveRound({ jahr, typ, order, excelResults, players, kind,
     ...(kind ? { kind } : {}), ...(liga ? { liga } : {}), ...(spieltage ? { spieltage } : {}), ...(totalsOnly ? { totalsOnly: true } : {}),
   });
   await writePlayers(ref.id, players);
+  await refreshIndex();
   return ref.id;
 }
 
@@ -71,6 +110,7 @@ export async function saveRound({ jahr, typ, order, excelResults, players, kind,
  * Die Bestenliste liest dann nur noch die Halbserien-Dokumente statt aller Spieler und Ergebnisse.
  */
 export async function saveRoundSummary(id, rows) {
+  forget('rounds');
   await updateDoc(doc(db, 'rounds', id), { summary: rows.map((r) => ({ n: r.name, t: r.total, r: r.rank, bp: r.bp ?? 0, bd: r.bd ?? 0, dm: r.dm ?? 0, pd: r.pd ?? {} })) });
 }
 
@@ -131,10 +171,16 @@ export async function addPlayersToRound(roundId, { players, order, excelResults 
   if (!r.order?.length && order?.length) patch.order = order;
   if (!r.excelResults?.length && excelResults?.length) patch.excelResults = excelResults;
   await updateDoc(ref, patch);
+  await refreshIndex();
   return count;
 }
 
 export async function deleteRound(id) {
+  await deleteRoundDocs(id);
+  await refreshIndex();
+}
+
+async function deleteRoundDocs(id) {
   clearCache();
   const ps = await getDocs(collection(db, 'rounds', id, 'players'));
   for (let i = 0; i < ps.docs.length; i += 400) {
@@ -151,8 +197,9 @@ export async function deleteRound(id) {
  */
 export async function deleteAllData() {
   clearCache();
-  const rounds = await listRounds();
-  for (const r of rounds) await deleteRound(r.id);
+  const rounds = await listRounds({ fresh: true });
+  for (const r of rounds) await deleteRoundDocs(r.id);
+  await deleteDoc(ROUND_INDEX());
   const members = await getDocs(collection(db, 'members'));
   const results = await getDocs(collection(db, 'results'));
   const rest = [...members.docs, ...results.docs];
@@ -171,21 +218,25 @@ export async function deleteAllData() {
  */
 export async function getSeasonMatches(jahr, { canWrite = false, force = false, live = false } = {}) {
   const ref = doc(db, 'results', String(jahr));
-  let cached = null;
-  try {
-    const s = await getDoc(ref);
-    if (s.exists()) cached = s.data();
-  } catch { /* Cache optional */ }
-  // live: laufender Spieltag – kurzer Cache (45 s), damit ein Minutentakt tatsächlich frische Daten holt
+  const readCache = async () => {
+    try { const s = await getDoc(ref); return s.exists() ? s.data() : null; } catch { return null; } // Cache optional
+  };
+  // Besucher, die den Cache dieser Saison schon veraltet vorgefunden haben, fragen direkt OpenLigaDB (nur Admins frischen ihn auf).
+  const skip = !canWrite && !force && staleSeasons.has(jahr);
+  let stored = skip ? null : await readCache();
+  // live: laufender Spieltag – kurzer Cache (45 s), damit ein Minutentakt tatsächlich frische Daten holt.
+  // Ist die Saison beendet (alle Spiele mit Endstand), ändert sich nichts mehr: Cache gilt unbegrenzt.
   const maxAge = live ? 45 * 1000 : STALE_MS;
-  if (cached && !force && Date.now() - cached.updatedAt < maxAge) return { ...cached, source: 'cache' };
+  if (stored && !force && (Date.now() - stored.updatedAt < maxAge || seasonOver(stored.matches))) return { ...stored, source: 'cache' };
+  if (!canWrite) staleSeasons.add(jahr);
   try {
     const matches = await fetchSeason(jahr);
     const fresh = { matches, updatedAt: Date.now() };
     if (canWrite) { clearCache(); await setDoc(ref, fresh); }
     return { ...fresh, source: 'live' };
   } catch (e) {
-    if (cached) return { ...cached, source: 'cache (API nicht erreichbar)', error: e.message };
+    if (skip) stored = await readCache();
+    if (stored) return { ...stored, source: 'cache (API nicht erreichbar)', error: e.message };
     throw e;
   }
 }
@@ -367,7 +418,7 @@ export const withdrawTipper = (id) => updateDoc(doc(db, 'tippers', id), { aktiv:
 
 /** Spieler der Halbserie in der Datenbank, die zur Tipprunde gehört (z. B. per Excel eingelesen). */
 export async function tippingRoundPlayers(t) {
-  const r = (await listRounds()).find((x) => x.jahr === t.jahr && x.typ === t.typ && !x.liga);
+  const r = (await listRoundIndex()).find((x) => x.jahr === t.jahr && x.typ === t.typ && !x.liga);
   return r ? (await getRound(r.id)).players : [];
 }
 

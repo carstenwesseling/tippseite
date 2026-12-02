@@ -1,6 +1,6 @@
 // Verwaltung, Reiter "Tippen": Tipprunde (kommende Halbserie) und Tipper (Haken "tippt mit", Excel per Mail, neue Mitglieder).
 import {
-  listTippers, listTipperMails, listMembers, tippingRoundPlayers, saveTippers, unlockTips, tipperId, listRounds, getRound, ensureMembers,
+  listTippers, listTipperMails, listMembers, tippingRoundPlayers, saveTippers, unlockTips, tipperId, listRoundIndex, getRound, ensureMembers,
   getTipping, openTipping, setTippingOpen, listTips, deleteTipping, tippingToRound, syncTippingKickoffs,
 } from '../db.js';
 import { adminGate, adminNav } from './admin.js';
@@ -24,7 +24,7 @@ export async function renderTipMembers(host) {
 
 async function renderMembersInner(host) {
   host.innerHTML = '<div class="card"><h3>Mitglieder</h3><p class="muted">Lade …</p></div>';
-  const [saved, mails, rounds, tipping, allMembers] = await Promise.all([listTippers(), listTipperMails().catch(() => ({})), listRounds(), getTipping().catch(() => null), listMembers().catch(() => [])]);
+  const [saved, mails, rounds, tipping, allMembers] = await Promise.all([listTippers(), listTipperMails().catch(() => ({})), listRoundIndex(), getTipping().catch(() => null), listMembers().catch(() => [])]);
   // Wer hat in der aktuellsten Halbserie mitgetippt? -> Haken vorbelegt
   const latest = rounds.length ? await getRound(rounds[0].id) : null;
   const current = new Set((latest?.players ?? []).map((p) => tipperId(p.name)));

@@ -90,6 +90,9 @@ export function currentSpieltag(matches, now = Date.now()) {
   return cur;
 }
 
+/** Saison beendet: alle Spiele haben einen Endstand (dann ändern sich die Ergebnisse nicht mehr). */
+export const seasonOver = (matches) => Array.isArray(matches) && matches.length > 0 && matches.every((m) => m.finished);
+
 /** Soll die Seite jede Minute aktualisieren? Bei laufendem Spieltag oder wenn in der nächsten Stunde ein Spiel beginnt. */
 export function needsPolling(matches, now = Date.now()) {
   if (currentSpieltag(matches, now) !== null) return true;
