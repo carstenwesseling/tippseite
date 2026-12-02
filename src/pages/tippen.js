@@ -3,6 +3,7 @@ import { buildTipWorkbook, tipFileName } from '../tipsheet.js';
 import { shortName, officialName } from '../teams.js';
 import { tipStatus, findPlayer, hasStarted, validTipCount } from '../tipstatus.js';
 import { esc, $, isDenied, EMAIL_RE, downloadBlob } from '../util.js';
+import { confirmDialog } from '../dialog.js';
 
 const K_WHO = 'tipp-wer-v1';
 // Entwurf je Halbserie und Mitspieler (v1 war nicht an die Halbserie gebunden und wird beim ersten Laden übernommen)
@@ -183,7 +184,7 @@ export async function renderTippen(app, session) {
     if (locked) return;
     if (hasStarted(order)) { msg('<span class="warnline">Das erste Spiel hat begonnen. Tipps können nicht mehr abgeschickt werden.</span>'); return; }
     const missing = total - done(tips, order);
-    if (!confirm(`${missing ? `Es fehlen noch ${missing} Tipps. ` : ''}Nach dem Abschicken ist dein Tipp endgültig gespeichert und kann nur noch über die Verwaltung wieder freigeschaltet werden. Jetzt abschicken?`)) return;
+    if (!(await confirmDialog(`${missing ? `Es fehlen noch ${missing} Tipps. ` : ''}Nach dem Abschicken ist dein Tipp endgültig gespeichert und kann nur noch über die Verwaltung wieder freigeschaltet werden. Jetzt abschicken?`, { ok: 'Abschicken' }))) return;
     app.querySelectorAll('.send').forEach((b) => { b.disabled = true; });
     try {
       await saveTips(who, m.name, numericTips());
@@ -201,7 +202,7 @@ export async function renderTippen(app, session) {
   // "Ich möchte nicht mehr mittippen": nimmt den Mitspieler aus der Tipperliste (solange das erste Spiel nicht begonnen hat)
   $('#wd').addEventListener('click', async () => {
     const m = member(); if (!m || started) return;
-    if (!confirm(`${m.name}: Du tippst in dieser Halbserie nicht mehr mit und wirst aus der Liste der Tipper genommen. Deine Tipps zählen dann nicht. Die Verwaltung kann dich wieder aufnehmen. Wirklich austragen?`)) return;
+    if (!(await confirmDialog(`${m.name}: Du tippst in dieser Halbserie nicht mehr mit und wirst aus der Liste der Tipper genommen. Deine Tipps zählen dann nicht. Die Verwaltung kann dich wieder aufnehmen. Wirklich austragen?`, { ok: 'Austragen', danger: true }))) return;
     $('#wd').disabled = true;
     try {
       await withdrawTipper(who);

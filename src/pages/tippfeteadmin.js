@@ -3,6 +3,7 @@ import { getTippfete, saveTippfete, listVotes, resetVotes, currentMembers } from
 import { normName } from '../halbserie.js';
 import { adminGate, adminNav } from './adminshell.js';
 import { esc, $, isDenied } from '../util.js';
+import { confirmDialog } from '../dialog.js';
 
 export async function renderTippfeteAdmin(app, session, flash = '') {
   if (!adminGate(app, session)) return;
@@ -27,7 +28,7 @@ export async function renderTippfeteAdmin(app, session, flash = '') {
       <div class="row"><button id="tf-reset"${votes.length ? '' : ' disabled'}>Umfrage zurücksetzen</button><span id="tf-rmsg"></span></div>
       <p class="muted">Zurücksetzen löscht alle Antworten, z. B. vor der nächsten Tippfete.</p></div>`;
   $('#tf-reset').addEventListener('click', async () => {
-    if (!confirm('Alle Antworten der Umfrage löschen?')) return;
+    if (!(await confirmDialog('Alle Antworten der Umfrage löschen?', { ok: 'Antworten löschen', danger: true }))) return;
     $('#tf-reset').disabled = true;
     try { await resetVotes(); renderTippfeteAdmin(app, session, '<div class="msg ok">Umfrage zurückgesetzt.</div>'); }
     catch (e) { $('#tf-rmsg').innerHTML = `<span class="msg err">${esc(e.message)}</span>`; $('#tf-reset').disabled = false; }

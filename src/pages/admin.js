@@ -6,6 +6,7 @@ import { buildTable } from '../scoring.js';
 import { resolveResults } from './table.js';
 import { buildTablePdf } from '../pdf.js';
 import { esc, $, currentSeasonYear, downloadBlob, withBusy } from '../util.js';
+import { confirmDialog } from '../dialog.js';
 import { backfillSummaries, computeSummary } from '../overview.js';
 import { adminGate, adminNav } from './adminshell.js';
 import { excelUploadFlow } from './admin-upload.js';
@@ -127,17 +128,18 @@ export async function renderAdmin(app, session, flash = '') {
       renderAdmin(app, session, `<div class="msg ok">${esc(roundLabel(meta))} ist nach Spieltag ${day} beendet. ${s ? 'Die Tabelle ist für die Bestenliste gespeichert.' : ''}</div>`);
     }, endFail));
   }, endFail)));
-  app.querySelectorAll('[data-reopen]').forEach((b) => b.addEventListener('click', () => {
+  app.querySelectorAll('[data-reopen]').forEach((b) => b.addEventListener('click', async () => {
     const meta = rounds.find((r) => r.id === b.dataset.reopen);
-    if (!confirm(`${roundLabel(meta)} wieder öffnen? Danach zählen wieder alle Spieltage.`)) return;
+    if (!(await confirmDialog(`${roundLabel(meta)} wieder öffnen? Danach zählen wieder alle Spieltage.`, { ok: 'Wieder öffnen' }))) return;
     withBusy(b, async () => {
       await setRoundEnd(meta.id, null);
       renderAdmin(app, session, `<div class="msg ok">${esc(roundLabel(meta))} ist wieder geöffnet; alle Spieltage zählen.</div>`);
     }, endFail);
   }));
 
-  app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
-    if (!confirm('Halbserie wirklich löschen?')) return;
+  app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    const meta = rounds.find((r) => r.id === b.dataset.del);
+    if (!(await confirmDialog(`${roundLabel(meta)} mit allen Mitspielern wirklich löschen?`, { ok: 'Löschen', danger: true }))) return;
     withBusy(b, async () => { await deleteRound(b.dataset.del); renderAdmin(app, session); },
       (e) => renderAdmin(app, session, `<div class="msg err" role="alert">Löschen fehlgeschlagen: ${esc(e.message)}</div>`));
   }));
@@ -145,7 +147,7 @@ export async function renderAdmin(app, session, flash = '') {
   if ($('#wipe')) {
     $('#wipeconfirm').addEventListener('input', () => { $('#wipe').disabled = $('#wipeconfirm').value.trim() !== 'LÖSCHEN'; });
     $('#wipe').addEventListener('click', async () => {
-      if (!confirm('Wirklich ALLE Daten (Halbserien, Mitspieler, Mitglieder, Ergebnisse) unwiderruflich löschen?')) return;
+      if (!(await confirmDialog('Wirklich ALLE Daten (Halbserien, Mitspieler, Mitglieder, Ergebnisse) unwiderruflich löschen?', { ok: 'Alle Daten löschen', danger: true }))) return;
       $('#wipe').disabled = true;
       $('#wipemsg').textContent = 'Lösche …';
       try {

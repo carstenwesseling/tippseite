@@ -29,16 +29,21 @@ export async function getDelegate() {
   const s = await getDoc(DELEGATE());
   return s.exists() && s.data().name ? s.data() : null;
 }
+/** Zusätzlichen Admin setzen bzw. ersetzen – in einem Schritt (Batch), damit nie zwei gültige Einträge entstehen. */
 export async function saveDelegate({ name, email }) {
   const old = await getDelegate();
-  await setDoc(doc(db, 'admins', email), { delegate: true, name });
-  await setDoc(DELEGATE(), { name, email });
-  if (old?.email && old.email !== email) await deleteDoc(doc(db, 'admins', old.email));
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'admins', email), { delegate: true, name });
+  batch.set(DELEGATE(), { name, email });
+  if (old?.email && old.email !== email) batch.delete(doc(db, 'admins', old.email));
+  await batch.commit();
 }
 export async function removeDelegate() {
   const old = await getDelegate();
-  if (old?.email) await deleteDoc(doc(db, 'admins', old.email));
-  await deleteDoc(DELEGATE());
+  const batch = writeBatch(db);
+  if (old?.email) batch.delete(doc(db, 'admins', old.email));
+  batch.delete(DELEGATE());
+  await batch.commit();
 }
 
 // ---- Halbserien ----
@@ -92,15 +97,19 @@ export async function getRound(id) {
 }
 
 /** Speichert eine Halbserie samt Spielern (Batches à max. 400 Schreibvorgänge). */
-export async function saveRound({ jahr, typ, order, excelResults, players, kind, liga, spieltage, totalsOnly }) {
+const roundData = ({ jahr, typ, order, excelResults, players, kind, liga, spieltage, totalsOnly }) => ({
+  title: roundCode({ jahr, typ, liga }), jahr, typ, order: order ?? [], excelResults: excelResults ?? [],
+  playerCount: players.length, createdAt: Date.now(),
+  ...(kind ? { kind } : {}), ...(liga ? { liga } : {}), ...(spieltage ? { spieltage } : {}), ...(totalsOnly ? { totalsOnly: true } : {}),
+});
+const playerRef = (roundId, name) => doc(db, 'rounds', roundId, 'players', encodeURIComponent(name));
+const playerData = (p) => ({ name: p.name, tips: p.tips ?? {}, ...(p.perDay ? { perDay: p.perDay } : {}), ...(typeof p.zwei === 'number' ? { zwei: p.zwei } : {}), ...(typeof p.eins === 'number' ? { eins: p.eins } : {}), ...(typeof p.total === 'number' ? { total: p.total } : {}) });
+
+export async function saveRound(data) {
   clearCache();
   const ref = doc(collection(db, 'rounds'));
-  await setDoc(ref, {
-    title: roundCode({ jahr, typ, liga }), jahr, typ, order: order ?? [], excelResults: excelResults ?? [],
-    playerCount: players.length, createdAt: Date.now(),
-    ...(kind ? { kind } : {}), ...(liga ? { liga } : {}), ...(spieltage ? { spieltage } : {}), ...(totalsOnly ? { totalsOnly: true } : {}),
-  });
-  await writePlayers(ref.id, players);
+  await setDoc(ref, roundData(data));
+  await writePlayers(ref.id, data.players);
   await refreshIndex();
   return ref.id;
 }
@@ -134,9 +143,7 @@ export async function setRoundEnd(id, endDay, excluded = []) {
 async function writePlayers(roundId, players) {
   for (let i = 0; i < players.length; i += 400) {
     const batch = writeBatch(db);
-    for (const p of players.slice(i, i + 400)) {
-      batch.set(doc(db, 'rounds', roundId, 'players', encodeURIComponent(p.name)), { name: p.name, tips: p.tips ?? {}, ...(p.perDay ? { perDay: p.perDay } : {}), ...(typeof p.zwei === 'number' ? { zwei: p.zwei } : {}), ...(typeof p.eins === 'number' ? { eins: p.eins } : {}), ...(typeof p.total === 'number' ? { total: p.total } : {}) });
-    }
+    for (const p of players.slice(i, i + 400)) batch.set(playerRef(roundId, p.name), playerData(p));
     await batch.commit();
   }
 }
@@ -409,20 +416,31 @@ export async function deleteTipping() {
   await deleteDoc(TIPPING());
 }
 
-/** Beendet die Tipprunde: wird zur normalen Halbserie (Tabelle), die Tipps wandern mit. */
+/**
+ * Beendet die Tipprunde: wird zur normalen Halbserie (Tabelle), die Tipps wandern mit. Alles in einem Batch (alles oder
+ * nichts): Bricht es ab, bleibt die Tipprunde unverändert und ein neuer Versuch legt keine doppelte Halbserie an.
+ */
 export async function tippingToRound(t) {
   const active = new Set((await listTippers({ onlyActive: true })).map((m) => m.id));
-  const tips = (await listTips()).filter((p) => active.has(p.id)); // ausgetragene Mitspieler zählen nicht
+  const all = await listTips();
+  const tips = all.filter((p) => active.has(p.id)); // ausgetragene Mitspieler zählen nicht
   const players = tips.map((p) => ({
     name: p.name,
     tips: Object.fromEntries(Object.entries(p.tips ?? {}).filter(([, v]) => Number.isFinite(v?.h) && Number.isFinite(v?.g))),
   }));
-  const id = await saveRound({
-    jahr: t.jahr, typ: t.typ, excelResults: [], players,
-    order: t.order.map((o) => ({ block: o.spieltag - t.first + 1, home: o.home, away: o.away, key: o.key })),
-  });
-  await deleteTipping();
-  return id;
+  const data = { jahr: t.jahr, typ: t.typ, excelResults: [], players,
+    order: t.order.map((o) => ({ block: o.spieltag - t.first + 1, home: o.home, away: o.away, key: o.key })) };
+  if (2 + players.length + all.length > 500) throw new Error('Zu viele Mitspieler für einen Schritt (Firestore: höchstens 500 Schreibvorgänge).');
+  clearCache();
+  const ref = doc(collection(db, 'rounds'));
+  const batch = writeBatch(db);
+  batch.set(ref, roundData(data));
+  players.forEach((p) => batch.set(playerRef(ref.id, p.name), playerData(p)));
+  all.forEach((p) => batch.delete(doc(db, 'tipping', 'current', 'tips', p.id)));
+  batch.delete(TIPPING());
+  await batch.commit();
+  await refreshIndex();
+  return ref.id;
 }
 
 /** Mitspieler trägt seine Adresse selbst ein: setzt "Excel per Mail" und hinterlegt die Adresse (Verwaltung → Tippen). */

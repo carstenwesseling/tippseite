@@ -6,6 +6,7 @@ import { roundCode, roundLabel, normName } from '../halbserie.js';
 import { adminGate, adminNav } from './adminshell.js';
 import { pointsCardHtml } from './punkte.js';
 import { esc, $, sortTh, withBusy } from '../util.js';
+import { confirmDialog } from '../dialog.js';
 
 const memberHref = (m) => `#/admin/mitglied/${encodeURIComponent(m.id)}`;
 
@@ -113,8 +114,8 @@ export async function renderMember(app, session, id, flash = '') {
       renderMember(app, session, id, '<div class="msg ok">Gespeichert.</div>');
     }, fail('Speichern'));
   });
-  $('#mdel').addEventListener('click', () => {
-    if (!confirm(`Mitglied „${m.name}“ wirklich löschen?`)) return;
+  $('#mdel').addEventListener('click', async () => {
+    if (!(await confirmDialog(`Mitglied „${m.name}“ wirklich löschen?`, { ok: 'Löschen', danger: true }))) return;
     withBusy($('#mdel'), async () => { await deleteMember(id); location.hash = '#/admin/mitglieder'; }, fail('Löschen'));
   });
 }
