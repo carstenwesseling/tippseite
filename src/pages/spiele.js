@@ -69,6 +69,7 @@ export async function renderSpiele(app, session, roundId, name, day) {
       <div class="big">${sum}<small>Punkte</small></div></div>
     <div class="sp-steps">
       ${showAll ? '' : `<div class="grp">${prevD ? `<a href="${link(name, prevD)}" aria-label="Spieltag ${prevD}">‹</a>` : '<span class="na" aria-hidden="true">‹</span>'}<span class="mid">Spieltag ${dayNo}</span>${nextD ? `<a href="${link(name, nextD)}" aria-label="Spieltag ${nextD}">›</a>` : '<span class="na" aria-hidden="true">›</span>'}</div>`}
+      <a class="sp-gt" href="#/getippt/${encodeURIComponent(roundId)}/${encodeURIComponent(name)}">Getippte Tabelle</a>
       <button type="button" class="sp-tgl" id="sp-all" aria-pressed="${showAll}"><i></i>alle gespielten Spieltage</button></div>
     ${groups.map(group).join('')}
     <p class="sp-more" style="margin-top:12px">Punkte: <b>2</b> exakt · <b>1</b> richtige Tendenz · <b>0</b> daneben${live ? ' · laufende Spiele zählen mit dem Zwischenstand' : ''}</p>
