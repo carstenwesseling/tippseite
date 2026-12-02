@@ -1,11 +1,11 @@
 // Verwaltung, Reiter "Tippen": Tipprunde (kommende Halbserie) und Tipper (Haken "tippt mit", Excel per Mail, neue Mitglieder).
 import {
   listTippers, listTipperMails, listMembers, tippingRoundPlayers, saveTippers, unlockTips, tipperId, listRounds, getRound, ensureMembers,
-  getTipping, openTipping, setTippingOpen, listTips, deleteTipping, tippingToRound,
+  getTipping, openTipping, setTippingOpen, listTips, deleteTipping, tippingToRound, syncTippingKickoffs,
 } from '../db.js';
 import { adminGate, adminNav } from './admin.js';
 import { normName } from '../halbserie.js';
-import { tipStatus } from '../tipstatus.js';
+import { tipStatus, firstKickoff } from '../tipstatus.js';
 import { esc, $ } from '../util.js';
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'de');
@@ -177,10 +177,17 @@ export async function renderTipping(host, onChange) {
     return;
   }
 
-  const tips = await listTips().catch(() => []);
+  // Anstoßzeiten mit OpenLigaDB abgleichen, solange das erste Spiel nicht begonnen hat (verlegte Spiele, endgültige Zeiten)
+  const [tips, synced] = await Promise.all([listTips().catch(() => []), syncTippingKickoffs(t).catch((e) => e)]);
   const full = tips.filter((p) => Object.keys(p.tips ?? {}).length >= t.order.length).length;
+  const k = firstKickoff(t.order);
+  const lock = k == null ? 'Keine Anstoßzeiten bekannt – Tipps werden nicht automatisch gesperrt.'
+    : `${Date.now() >= k ? 'Tipps gesperrt seit' : 'Tipps gesperrt ab'} ${new Date(k).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })} (erstes Spiel).`;
+  const syncNote = synced instanceof Error ? ` Anstoßzeiten konnten nicht abgeglichen werden: ${synced.message}`
+    : synced ? ` Anstoßzeiten von ${synced} Spielen aktualisiert.` : '';
   host.innerHTML = `<div class="card"><h3>Tipprunde: ${esc(t.title)}</h3>
     <p>Status: <strong>${t.open ? 'offen' : 'geschlossen'}</strong> · ${tips.length} Mitglieder haben abgeschickt, ${full} davon vollständig.</p>
+    <p class="muted">${esc(lock + syncNote)}</p>
     <div class="row"><a class="linkbtn" href="#/tippen" style="text-decoration:underline">Zum Tippformular</a>
       <button id="t-toggle">${t.open ? 'Tipprunde schließen' : 'Tipprunde wieder öffnen'}</button></div>
     <div class="row"><button class="primary" id="t-round" ${tips.length ? '' : 'disabled'}>Als Halbserie speichern</button>

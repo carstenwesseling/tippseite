@@ -5,6 +5,7 @@ import { db } from './firebase.js';
 import { clearCache } from './cache.js';
 import { fetchSeason } from './openliga.js';
 import { roundCode, compareRounds, normName, samePerson, isPlaceholder } from './halbserie.js';
+import { kickoffOf, mergeKickoffs } from './tipstatus.js';
 
 const STALE_MS = 15 * 60 * 1000;
 
@@ -285,11 +286,29 @@ export async function openTipping({ title, jahr, typ }) {
   const all = await fetchSeason(jahr);
   const order = all.filter((m) => m.spieltag >= first && m.spieltag < first + 17)
     .sort((a, b) => a.spieltag - b.spieltag || String(a.date).localeCompare(String(b.date)))
-    .map(({ key, spieltag, home, away, date }) => ({ key, spieltag, home, away, date }));
+    .map(({ key, spieltag, home, away, date, kickoff }) => ({ key, spieltag, home, away, date, kickoff }));
   if (order.length !== 153) throw new Error(`OpenLigaDB liefert ${order.length} statt 153 Spielen für ${typ === 'hin' ? 'die Hinrunde' : 'die Rückrunde'} ${jahr}/${String(jahr + 1).slice(2)}.`);
-  const starts = order.map((m) => Date.parse(m.date)).filter(Number.isFinite);
   // firstStart: ab diesem Zeitpunkt (erstes Spiel) sind Tipps und Austragen gesperrt (auch in den Firestore-Regeln)
-  await setDoc(TIPPING(), { title, jahr, typ, first, order, open: true, createdAt: Date.now(), ...(starts.length ? { firstStart: Math.min(...starts) } : {}) });
+  await setDoc(TIPPING(), { title, jahr, typ, first, order, open: true, createdAt: Date.now(), ...firstStartOf(order) });
+}
+
+const firstStartOf = (order) => {
+  const starts = order.map(kickoffOf).filter(Number.isFinite);
+  return starts.length ? { firstStart: Math.min(...starts) } : {};
+};
+
+/**
+ * Nur Admins: Anstoßzeiten der Tipprunde mit OpenLigaDB abgleichen (verlegte Spiele, endgültig angesetzte Zeiten) und
+ * `firstStart` (Sperre) neu setzen. Nach dem ersten Anstoß bleibt alles, wie es ist. Ändert `t` und liefert die Zahl geänderter Spiele.
+ */
+export async function syncTippingKickoffs(t) {
+  if (!t?.order?.length || (Number.isFinite(t.firstStart) && Date.now() >= t.firstStart)) return 0;
+  const { order, changed } = mergeKickoffs(t.order, await fetchSeason(t.jahr), t.first);
+  if (!changed) return 0;
+  const fs = firstStartOf(order);
+  await setDoc(TIPPING(), { order, ...fs }, { merge: true });
+  Object.assign(t, { order }, fs);
+  return changed;
 }
 
 export const setTippingOpen = (open) => setDoc(TIPPING(), { open }, { merge: true });

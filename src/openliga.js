@@ -26,8 +26,30 @@ export function mapMatches(apiMatches) {
 }
 
 function kickoffMs(m) {
-  const t = Date.parse(m.matchDateTimeUTC ?? m.matchDateTime ?? '');
-  return Number.isFinite(t) ? t : null;
+  const t = Date.parse(m.matchDateTimeUTC ?? '');
+  return Number.isFinite(t) ? t : berlinMs(m.matchDateTime);
+}
+
+const berlinFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+});
+/** Versatz von Berlin gegenüber UTC (ms) zum Zeitpunkt `t`. */
+function berlinOffset(t) {
+  const p = Object.fromEntries(berlinFmt.formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000;
+}
+
+/**
+ * Zeitpunkt (ms) einer Ortszeit in Berlin, z. B. OpenLigaDB `matchDateTime` ohne Zeitzone ('2026-08-21T20:30:00').
+ * Unabhängig von der Zeitzone des Browsers; Angaben mit Zeitzone (Z oder +hh:mm) werden direkt gelesen. null, wenn ungültig.
+ */
+export function berlinMs(s) {
+  if (typeof s !== 'string' || !s) return null;
+  if (/(Z|[+-]\d\d:?\d\d)$/.test(s)) { const t = Date.parse(s); return Number.isFinite(t) ? t : null; }
+  const guess = Date.parse(`${s}Z`);
+  if (!Number.isFinite(guess)) return null;
+  const t = guess - berlinOffset(guess);
+  return guess - berlinOffset(t); // zweiter Schritt für die Umstellung Sommer-/Winterzeit
 }
 
 function liveScore(m) {

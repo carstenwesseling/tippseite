@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
+import { berlinMs, mapMatches, matchState, currentSpieltag, needsPolling } from './openliga.js';
 
 const H = 3600e3;
 const NOW = Date.parse('2026-11-22T16:00:00Z');
@@ -48,5 +48,28 @@ describe('mapMatches', () => {
     expect(mapMatches([api()])[0]).toMatchObject({ lh: 0, lg: 0, h: null });
     const done = mapMatches([api({ matchIsFinished: true, matchResults: [{ resultTypeID: 2, pointsTeam1: 3, pointsTeam2: 1 }] })])[0];
     expect(done).toMatchObject({ finished: true, h: 3, g: 1 });
+  });
+});
+
+describe('berlinMs', () => {
+  it('liest Berliner Ortszeit unabhängig von der Zeitzone des Browsers', () => {
+    expect(berlinMs('2026-08-21T20:30:00')).toBe(Date.parse('2026-08-21T18:30:00Z')); // Sommerzeit
+    expect(berlinMs('2026-12-05T15:30:00')).toBe(Date.parse('2026-12-05T14:30:00Z')); // Winterzeit
+  });
+  it('rund um die Zeitumstellung', () => {
+    expect(berlinMs('2026-03-29T01:30:00')).toBe(Date.parse('2026-03-29T00:30:00Z'));
+    expect(berlinMs('2026-03-29T03:30:00')).toBe(Date.parse('2026-03-29T01:30:00Z'));
+    expect(berlinMs('2026-10-25T04:00:00')).toBe(Date.parse('2026-10-25T03:00:00Z'));
+  });
+  it('Angaben mit Zeitzone und ungültige Werte', () => {
+    expect(berlinMs('2026-08-21T18:30:00Z')).toBe(Date.parse('2026-08-21T18:30:00Z'));
+    expect(berlinMs('2026-08-21T20:30:00+02:00')).toBe(Date.parse('2026-08-21T18:30:00Z'));
+    expect(berlinMs('')).toBeNull();
+    expect(berlinMs(null)).toBeNull();
+    expect(berlinMs('quatsch')).toBeNull();
+  });
+  it('mapMatches nimmt ohne UTC-Angabe die Berliner Ortszeit', () => {
+    const [m] = mapMatches([{ team1: { teamName: 'A' }, team2: { teamName: 'B' }, group: { groupOrderID: 1 }, matchDateTime: '2026-08-21T20:30:00', matchResults: [], goals: [] }]);
+    expect(m.kickoff).toBe(Date.parse('2026-08-21T18:30:00Z'));
   });
 });

@@ -15,11 +15,19 @@ import { renderBenutzer } from './pages/benutzer.js';
 
 export const session = { user: null, isAdmin: false, isOwner: false, name: '' };
 
-const app = $('#app');
+const main = $('#app');
+let routeSeq = 0;
 
 async function route() {
   stopPolling();
   markNav();
+  loadTippenState().then(markNav); // Tipprunde kann inzwischen geöffnet oder geschlossen worden sein
+  const seq = ++routeSeq;
+  // Jede Seite bekommt einen eigenen Container: Eine langsame, inzwischen verlassene Seite schreibt nur noch in ihren
+  // abgehängten Container und überschreibt die aktuelle Seite nicht.
+  const app = document.createElement('div');
+  app.className = 'view';
+  main.replaceChildren(app);
   const [, page, id, id2, id3] = location.hash.split('/');
   if (!configured) {
     app.innerHTML = `<div class="card"><h2>Firebase nicht konfiguriert</h2>
@@ -41,9 +49,10 @@ async function route() {
     else if (page === 'spiele' && id && id2 && id3) await renderSpiele(app, session, decodeURIComponent(id), decodeURIComponent(id2), id3);
     else if (page === 'runde' && id) await renderTable(app, session, id);
     else await renderHome(app, session);
-    enableSort(app);
+    if (seq === routeSeq) enableSort(app);
   } catch (e) {
     console.error(e);
+    if (seq !== routeSeq) return;
     app.innerHTML = `<div class="msg err">Fehler: ${esc(e.message)}</div>`;
   }
 }
@@ -98,11 +107,12 @@ function markNav() {
   const best = h.startsWith('#/bestenliste');
   const tippen = h.startsWith('#/tippen');
   const fete = h.startsWith('#/tippfete');
-  $('#nav-admin').toggleAttribute('aria-current', admin);
-  $('#nav-best').toggleAttribute('aria-current', best);
-  $('#nav-tippen').toggleAttribute('aria-current', tippen);
-  $('#nav-tippfete').toggleAttribute('aria-current', fete);
-  $('#nav-home').toggleAttribute('aria-current', !admin && !best && !tippen && !fete);
+  const cur = (sel, on) => { if (on) $(sel).setAttribute('aria-current', 'page'); else $(sel).removeAttribute('aria-current'); };
+  cur('#nav-admin', admin);
+  cur('#nav-best', best);
+  cur('#nav-tippen', tippen);
+  cur('#nav-tippfete', fete);
+  cur('#nav-home', !admin && !best && !tippen && !fete);
   // ausgegraut, wenn nichts angezeigt werden kann (Tipprunde nicht offen bzw. nicht angemeldet)
   $('#nav-tippen').classList.toggle('off', !tippenOpen);
   $('#nav-admin').classList.toggle('off', !session.user);
@@ -115,8 +125,7 @@ onUser(async (user) => {
   session.isOwner = Boolean(info?.owner);
   session.name = info && !info.owner ? info.name : '';
   renderUser();
-  await loadTippenState();
-  route();
+  route(); // lädt auch den Zustand der Tipprunde für die Navigation
 });
 addEventListener('hashchange', route);
-app.addEventListener('click', (e) => { if (e.target.closest('[data-logout]')) logout(); });
+main.addEventListener('click', (e) => { if (e.target.closest('[data-logout]')) logout(); });

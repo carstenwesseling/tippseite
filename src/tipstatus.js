@@ -1,5 +1,6 @@
 // Prüfung der Tipps eines Mitspielers auf Gültigkeit und Vollständigkeit.
 import { normName, samePerson } from './halbserie.js';
+import { berlinMs } from './openliga.js';
 
 const valid = (v) => Number.isFinite(v?.h) && Number.isFinite(v?.g) && v.h >= 0 && v.g >= 0;
 
@@ -15,9 +16,29 @@ export const findPlayer = (players, name) => {
   return (players ?? []).find((p) => normName(samePerson(p.name)) === k) ?? null;
 };
 
+/** Anstoß (ms, UTC) eines Spiels der Tipprunde: `kickoff` oder – bei älteren Runden – `date` als Berliner Ortszeit. */
+export const kickoffOf = (m) => (Number.isFinite(m?.kickoff) ? m.kickoff : berlinMs(m?.date));
+
+/**
+ * Übernimmt aktuelle Anstoßzeiten (z. B. von OpenLigaDB) in die Spiele der Tipprunde. Nur Spiele der Halbserie
+ * (Spieltag first..first+16) werden zugeordnet, weil Hin- und Rückspiel denselben Schlüssel haben können.
+ * @returns {{order:Array, changed:number}}
+ */
+export function mergeKickoffs(order, matches, first) {
+  const byKey = new Map(matches.filter((m) => m.spieltag >= first && m.spieltag < first + 17).map((m) => [m.key, m]));
+  let changed = 0;
+  const next = order.map((o) => {
+    const m = byKey.get(o.key);
+    if (!m || ((m.kickoff ?? null) === (o.kickoff ?? null) && (m.date ?? null) === (o.date ?? null))) return o;
+    changed++;
+    return { ...o, date: m.date ?? null, kickoff: m.kickoff ?? null };
+  });
+  return { order: next, changed };
+}
+
 /** Zeitpunkt (ms) des ersten Spiels der Tipprunde; null, wenn keine Anstoßzeiten bekannt sind. */
 export const firstKickoff = (order) => {
-  const t = order.map((m) => Date.parse(m.date)).filter(Number.isFinite);
+  const t = order.map(kickoffOf).filter(Number.isFinite);
   return t.length ? Math.min(...t) : null;
 };
 export const hasStarted = (order, now = Date.now()) => {
