@@ -37,9 +37,10 @@ Blätter `Namen`, `Ergebnisse`, `aktueller Stand`, `bezahlt…`, `… L2` werden
 - Verwaltung → Mitglieder (nur Admins): neue Namen aus Uploads werden automatisch angelegt; Punkteübersicht je Mitglied und Halbserie. Nach Änderung der Regeln `firestore.rules` neu veröffentlichen (Sammlung `members`).
 
 ## Veröffentlichen (automatisch)
-Jeder Push auf `main` baut und deployt Seite + Firestore-Regeln über `.github/workflows/deploy.yml`. Manuell: GitHub → Actions → Deploy → Run workflow.
+Jeder Push auf `main` testet (Unit- und Regel-Tests), baut und deployt Seite + Firestore-Regeln über `.github/workflows/deploy.yml`. Manuell: GitHub → Actions → Deploy → Run workflow.
 Einmalig nötig: GitHub-Repo → Settings → Secrets and variables → Actions, Secrets `FIREBASE_SERVICE_ACCOUNT` (JSON-Schlüssel eines Dienstkontos mit den Rollen „Firebase Admin“ und „Service Usage Consumer“) und die sechs `VITE_FIREBASE_*`-Werte aus `.env.example`.
 
 ## Tests
 `npm test` (Beispieldatei optional unter `fixtures/rueckrunde2526.xlsm`, nicht eingecheckt).
-`npm run test:rules` prüft die Firestore-Regeln gegen den lokalen Emulator (braucht Java; `test/rules/`).
+`npm run test:rules` prüft die Firestore-Regeln gegen den lokalen Emulator (braucht Java 21; `test/rules/`).
+Auf GitHub laufen Unit- und Regel-Tests bei jedem Pull Request (`.github/workflows/test.yml`) und vor jedem Deploy; schlägt einer fehl, wird nichts veröffentlicht.

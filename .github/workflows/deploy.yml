@@ -27,6 +27,20 @@ jobs:
       - name: Tests
         run: npm test
 
+      # Firestore-Regeln gegen den Emulator prüfen (braucht Java 21); schlägt das fehl, wird nichts deployt.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+
+      - name: Regel-Tests
+        run: npm run test:rules
+
       - name: Build
         run: npm run build
         env:
