@@ -1,5 +1,5 @@
 import {
-  collection, doc, deleteField, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch, query, where, runTransaction,
+  collection, doc, deleteField, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, query, where, runTransaction,
 } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { clearCache } from './cache.js';
@@ -338,7 +338,6 @@ export async function tippingToRound(t) {
   return id;
 }
 
-/** Excel-Tippschein per Mail: Dokument für die Firebase-Erweiterung "Trigger Email from Firestore" (Sammlung `mail`). */
 /** Mitspieler trägt seine Adresse selbst ein: setzt "Excel per Mail" und hinterlegt die Adresse (Verwaltung → Tippen). */
 export async function registerExcelMail(id, email) {
   await setDoc(doc(db, 'tipperMail', id), { email });
@@ -352,11 +351,6 @@ export async function tippingRoundPlayers(t) {
   const r = (await listRounds()).find((x) => x.jahr === t.jahr && x.typ === t.typ && !x.liga);
   return r ? (await getRound(r.id)).players : [];
 }
-export const queueExcelMail = ({ tipperId: id, to, subject, text, filename, base64 }) =>
-  addDoc(collection(db, 'mail'), {
-    tipperId: id, to: [to],
-    message: { subject, text, attachments: [{ filename, content: base64, encoding: 'base64' }] },
-  });
 
 // ---- Nächste Tippfete ----
 // settings/tippfete: { datum: 'YYYY-MM-DD', uhrzeit: 'HH:MM', ort: Freitext } öffentlich lesbar, schreiben nur Admins.

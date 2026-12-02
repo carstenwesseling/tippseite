@@ -24,6 +24,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Tests
+        run: npm test
+
       - name: Build
         run: npm run build
         env:
@@ -41,9 +44,8 @@ jobs:
           channelId: live
 
       - name: Firestore-Regeln deployen
-        # Schlägt dieser Schritt fehl (z. B. fehlende Rechte des Dienstkontos), bleibt der Lauf grün;
-        # die Regeln dann einmal von Hand in der Firebase-Konsole eintragen.
-        continue-on-error: true
+        # Schlägt dieser Schritt fehl (z. B. fehlende Rechte des Dienstkontos), wird der Lauf rot:
+        # die Regeln sind dann nicht aktuell und müssen von Hand in der Firebase-Konsole eingetragen werden.
         run: |
           echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$RUNNER_TEMP/sa.json"
           npx firebase-tools deploy --only firestore:rules --project tippspiel-41fd4 --non-interactive
