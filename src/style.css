@@ -426,3 +426,58 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--ink); }
 .pl2 a b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl2 small { color: var(--muted); font-size: 11.5px; }
 .pl2 .v { font: 700 18px/1 var(--display); font-variant-numeric: tabular-nums; }
+
+/* Startseite: Countdown als Eintrittskarte, Live-Ergebnisse, Tipper des Spieltags, Tippverteilung je Spiel */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.st { max-width: 980px; margin: 0 auto; display: grid; gap: 18px; padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+.st-top { display: grid; gap: 12px; }
+@media (min-width: 760px) { .st-top { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; } }
+.st-kick { grid-template-columns: 1fr 118px; max-width: none; }
+.st-kick .main { padding: 16px 16px 18px; }
+.st-kick h2 { font-size: 26px; line-height: 1.05; margin: 6px 0 8px; }
+.st-kick .games { display: grid; gap: 2px; font-weight: 600; font-size: 14.5px; }
+.st-kick .stub { padding: 10px 6px; }
+.st-kick .stub b { font-size: 30px; line-height: 1.05; }
+.st-kick .stub span { font-size: 12px; letter-spacing: .12em; }
+.st-kick::before, .st-kick::after { right: 110px; }
+.st-live { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; gap: 4px; font-size: 14px; }
+.st-live h3 { margin: 0 0 2px; font: 700 13px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--live); }
+.st-live div { display: flex; justify-content: space-between; gap: 10px; } .st-live b { font: 700 16px/1.2 var(--display); }
+:root { --live: #c62828; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --live: #ff6b5e; } }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--live); margin-right: 6px; vertical-align: 1px; animation: livepulse 1.6s ease-in-out infinite; }
+@keyframes livepulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.st-win.solo { position: relative; background: linear-gradient(135deg, #f7d117, #e0a81c); color: #231c00; border-radius: 12px; padding: 16px 18px 16px 84px; box-shadow: 0 8px 22px #0000002e; overflow: hidden; }
+.st-win.solo::before { content: "★"; position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 54px; line-height: 1; color: #fff9; text-shadow: 0 2px 0 #b07c0c; }
+.st-win .eyebrow { font: 700 12px/1 var(--display); letter-spacing: .18em; text-transform: uppercase; }
+.st-win .who { font: 700 38px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; margin: 4px 0; overflow-wrap: anywhere; }
+.st-win .why { font-weight: 600; font-size: 14px; }
+.st-win.multi { border-block: 1px solid var(--line); padding: 10px 2px; font-size: 14.5px; color: var(--muted); }
+.st-win.multi b { color: var(--ink); font-weight: 600; }
+.st-win.multi .pts { font: 700 18px/1 var(--display); color: var(--pitch); margin-right: 6px; }
+.st-h { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.st-h h2 { margin: 0; font: 700 26px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.st-h span { color: var(--muted); font-size: 13px; }
+.st-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.st-c { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 10px; }
+.st-c.live { border-color: var(--live); }
+.st-c .hd { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.st-c .hd .lv { color: var(--live); font-weight: 600; }
+.st-c .tm { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; font: 600 17px/1.15 var(--text); }
+.st-c .tm .h { text-align: right; } .st-c .tm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-c .tm .sc { font: 700 22px/1 var(--display); background: var(--bg); border-radius: 6px; padding: 4px 8px; min-width: 52px; text-align: center; }
+.st-c.live .tm .sc { color: var(--live); }
+.st-c .full { display: none; }
+@media (min-width: 1000px) { .st-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.st-c .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: end; }
+.st-c .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100px; }
+.st-c .col b { font: 700 18px/1 var(--display); font-variant-numeric: tabular-nums; }
+.st-c .col i { width: 100%; border-radius: 4px 4px 0 0; background: var(--bar); }
+.st-c .col.max i { background: var(--pitch); }
+.st-c .col span { font: 600 11.5px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.st-c .fav { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.st-c .fav b { font: 700 17px/1 var(--display); color: var(--ink); }
+.st-more a { color: var(--pitch); font-weight: 600; }
+/* Tippfete: Termin in den Kalender übernehmen */
+.tf-ics { margin-top: 6px; padding: 5px 10px; font-size: 13.5px; font-weight: 600; }

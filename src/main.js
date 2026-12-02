@@ -2,6 +2,7 @@ import { configured, login, loginDelegate, logout, onUser } from './firebase.js'
 import { getAdminInfo, getDelegate, getTipping } from './db.js';
 import { esc, $, enableSort } from './util.js';
 import { renderHome } from './pages/home.js';
+import { renderStart } from './pages/start.js';
 import { renderTable, stopPolling } from './pages/table.js';
 import { renderSpiele } from './pages/spiele.js';
 import { renderBestenliste, renderBestenlisteMember } from './pages/bestenliste.js';
@@ -67,7 +68,8 @@ async function route() {
     else if (page === 'admin') await (await adminPages.upload()).renderAdmin(app, session);
     else if (page === 'spiele' && id && id2 && id3) await renderSpiele(app, session, decodeURIComponent(id), decodeURIComponent(id2), id3);
     else if (page === 'runde' && id) await renderTable(app, session, id);
-    else await renderHome(app, session);
+    else if (page === 'tabelle') await renderHome(app, session);
+    else await renderStart(app, session);
     if (seq === routeSeq) enableSort(app);
     try { sessionStorage.removeItem('reload-after-deploy'); } catch { /* optional */ }
   } catch (e) {
@@ -127,12 +129,14 @@ function markNav() {
   const best = h.startsWith('#/bestenliste');
   const tippen = h.startsWith('#/tippen');
   const fete = h.startsWith('#/tippfete');
+  const halbserien = h.startsWith('#/tabelle') || h.startsWith('#/runde') || h.startsWith('#/spiele');
   const cur = (sel, on) => { if (on) $(sel).setAttribute('aria-current', 'page'); else $(sel).removeAttribute('aria-current'); };
   cur('#nav-admin', admin);
   cur('#nav-best', best);
   cur('#nav-tippen', tippen);
   cur('#nav-tippfete', fete);
-  cur('#nav-home', !admin && !best && !tippen && !fete);
+  cur('#nav-home', halbserien);
+  cur('#nav-start', !admin && !best && !tippen && !fete && !halbserien);
   // ausgegraut, wenn nichts angezeigt werden kann (Tipprunde nicht offen bzw. nicht angemeldet)
   $('#nav-tippen').classList.toggle('off', !tippenOpen);
   $('#nav-admin').classList.toggle('off', !session.user);

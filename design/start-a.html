@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Startseite – Vorschlag A: Anstoß</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="start-base.css">
+<style>
+/* Vorschlag A „Anstoß“: hell und ruhig wie die Tabelle. Oben die Countdown-Leiste, darunter der Tipper des Spieltags,
+   dann je Spiel ein gestapelter Balken 1 | X | 2 mit dem häufigsten Tipp. */
+.pg { max-width: 820px; margin: 0 auto; display: grid; gap: 14px; }
+.kick { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; }
+.kick .lbl { font: 700 12px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.kick .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.cd { font: 700 44px/1 var(--display); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.cd small { font: 600 15px/1 var(--display); color: var(--muted); margin: 0 6px 0 2px; letter-spacing: .04em; }
+.kick .to { font-weight: 600; } .kick .to span { color: var(--muted); font-weight: 500; }
+.kick .games { display: flex; flex-wrap: wrap; gap: 6px; }
+.kick .games b { font-weight: 600; background: var(--pitch-soft); border-radius: 99px; padding: 3px 10px; font-size: 13.5px; }
+.lives { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; }
+.lives h3 { margin: 0 0 2px; font: 700 13px/1 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--live); }
+.lives div { display: grid; grid-template-columns: 1fr 52px 1fr; align-items: center; font-size: 14px; }
+.lives .h { text-align: right; } .lives .s { text-align: center; font: 700 18px/1 var(--display); }
+
+.win { border-radius: 10px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; }
+.win.solo { background: var(--gold-soft); box-shadow: inset 0 0 0 2px var(--gold); color: var(--gold-ink); }
+.win .star { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--gold); color: var(--surface); display: grid; place-items: center; font-size: 28px; }
+.win .eyebrow { font: 700 12px/1 var(--display); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.win .who { font: 700 30px/1.05 var(--display); text-transform: uppercase; letter-spacing: .02em; margin: 3px 0 2px; color: var(--ink); }
+.win .why { font-size: 14px; }
+.win.multi { background: var(--surface); border: 1px solid var(--line); padding: 10px 14px; gap: 10px; font-size: 14px; }
+.win.multi .pts { flex: none; font: 700 20px/1 var(--display); background: var(--pitch-soft); border-radius: 6px; padding: 5px 8px; }
+.win.multi b { font-weight: 600; }
+
+.games-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 6px 0 0; }
+.games-h h2 { margin: 0; font: 700 22px/1.1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.games-h span { color: var(--muted); font-size: 13px; }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.m { padding: 11px 14px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+.m:last-child { border-bottom: 0; }
+.m .t { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.m .t.live { color: var(--live); font-weight: 600; }
+.m .teams { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m .sc { font: 700 18px/1 var(--display); font-variant-numeric: tabular-nums; }
+.m .bar2 { grid-column: 2 / 4; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.m .nums { grid-column: 1; display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.m .nums b { color: var(--ink); font-weight: 600; }
+.m .top { grid-row: 1 / span 2; grid-column: 2; text-align: right; font-size: 12px; color: var(--muted); line-height: 1.2; }
+.m .top b { display: block; font: 700 20px/1 var(--display); color: var(--ink); }
+.more { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+.more a { color: var(--pitch); font-weight: 600; }
+@media (min-width: 760px) { .cd { font-size: 56px; } }
+</style>
+</head>
+<body>
+<div class="vs"><div class="gut"></div></div>
+<header class="bar"><div class="gut"><div class="bar-in">
+  <a class="brand" href="#"><img src="../public/logo.svg" alt="">Bundesliga-Tipp-Werries</a>
+  <nav><a href="#" aria-current="page">Start</a><a href="#">Halbserien</a><a href="#">Nächste Tippfete</a><a href="#">Bestenliste</a><a href="#">Tippen</a><a href="#">Verwaltung</a></nav>
+  <span id="user">Anmelden</span>
+</div></div></header>
+<main class="gut"><div class="pg" id="pg"></div></main>
+<script src="start-data.js"></script>
+<script>
+const S = window.START, f = window.fmt;
+const $ = (s) => document.querySelector(s);
+function countdown() {
+  const n = S.next(); if (!n) return '<span class="cd">–</span>';
+  const p = f.parts(n.at - S.now());
+  return `<span class="cd" id="cd">${p.d ? `${p.d}<small>${p.d === 1 ? 'Tag' : 'Tage'}</small>` : ''}${f.pad(p.h)}<small>Std</small>${f.pad(p.m)}<small>Min</small>${f.pad(p.s)}<small>Sek</small></span>`;
+}
+function render() {
+  const n = S.next(), live = S.live(), w = S.winners(), ms = S.matches();
+  const banner = w.solo
+    ? `<section class="win solo" aria-label="Tipper des Spieltags"><div class="star" aria-hidden="true">★</div><div>
+        <div class="eyebrow">Tipper des ${w.day}. Spieltags</div><div class="who">${w.names[0]}</div>
+        <div class="why">${w.points} Punkte · alleiniger Spieltagssieger (Zweiter: ${w.second})</div></div></section>`
+    : `<section class="win multi" aria-label="Bestes Ergebnis des Spieltags"><span class="pts">${w.points}</span>
+        <div>Bestes Ergebnis am ${w.day}. Spieltag: <b>${w.names.join(', ')}</b></div></section>`;
+  $('#pg').innerHTML = `
+    <section class="kick" aria-label="Nächster Anstoß">
+      <div class="lbl">${live.length ? 'Nächster Anstoß' : 'Anstoß in'}</div>
+      <div class="row">${countdown()}<div class="to">${n ? `${f.when(n.at)} Uhr <span>· ${n.matches.length} ${n.matches.length === 1 ? 'Spiel' : 'Spiele'}</span>` : ''}</div></div>
+      ${n ? `<div class="games">${n.matches.map((m) => `<b>${m.home} – ${m.away}</b>`).join('')}</div>` : ''}
+      ${live.length ? `<div class="lives"><h3><span class="live-dot"></span>${live.length} Spiele laufen</h3>${live.map((m) => `<div><span class="h">${m.home}</span><span class="s num">${m.score.join(':')}</span><span>${m.away}</span></div>`).join('')}</div>` : ''}
+    </section>
+    ${banner}
+    <div class="games-h"><h2>${S.spieltag}. Spieltag – so wurde getippt</h2><span>${S.tipper} Tipper</span></div>
+    <div class="legend"><span><i style="background:var(--pitch)"></i>Heimsieg</span><span><i style="background:var(--bar)"></i>Remis</span><span><i style="background:var(--away)"></i>Auswärtssieg</span></div>
+    <div class="list">${ms.map((m) => {
+      const [h, x, a] = m.dist, all = h + x + a;
+      const t = m.state === 'live' ? '<span class="t live"><span class="live-dot"></span>live</span>' : `<span class="t">${f.whenShort(m.kickoff)}</span>`;
+      return `<div class="m">${t}<span class="teams" title="${m.homeFull} – ${m.awayFull}">${m.home} – ${m.away}</span><span class="sc">${m.score ? m.score.join(':') : ''}</span>
+        <div class="bar2"><div class="dist" role="img" aria-label="${h} Heimsieg, ${x} Remis, ${a} Auswärtssieg"><i class="h" style="width:${h / all * 100}%"></i><i class="x" style="width:${x / all * 100}%"></i><i class="a" style="width:${a / all * 100}%"></i></div>
+          <div class="top">häufigster Tipp<b>${m.top}</b>${m.topN}×</div>
+          <div class="nums"><span><b>${h}</b> · ${f.pct(h, all)} %</span><span><b>${x}</b> · ${f.pct(x, all)} %</span><span><b>${a}</b> · ${f.pct(a, all)} %</span></div></div></div>`;
+    }).join('')}</div>
+    <div class="more"><a href="#">Zur Tabelle der ${S.title} →</a><a href="#">Tippfete am 16.01. · In Kalender übernehmen</a></div>`;
+}
+window.switcher('a', render);
+render();
+setInterval(() => { const el = $('#cd'); if (!el) return; const n = S.next(); if (!n || n.at <= S.now()) { render(); return; } el.outerHTML = countdown(); }, 1000);
+</script>
+</body>
+</html>
