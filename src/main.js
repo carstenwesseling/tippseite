@@ -18,6 +18,12 @@ export const session = { user: null, isAdmin: false, isOwner: false, name: '' };
 const main = $('#app');
 let routeSeq = 0;
 
+// Höhe der Kopfzeile als CSS-Variable (am Handy zweizeilig): sticky Elemente darunter kleben direkt an ihr.
+const bar = document.querySelector('.bar');
+if (bar && 'ResizeObserver' in window) {
+  new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', `${bar.offsetHeight}px`)).observe(bar);
+}
+
 async function route() {
   stopPolling();
   markNav();
@@ -65,7 +71,7 @@ async function openLogin() {
   dlg.innerHTML = `<form method="dialog"><h3>Anmelden</h3>
     <div class="row"><button type="button" id="l-google">Mit Google anmelden (Besitzer)</button></div>
     ${delegate ? `<hr /><p class="muted">Als <strong>${esc(delegate.name)}</strong> anmelden:</p>
-    <div class="row"><input id="l-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="PIN (4 Ziffern)" autocomplete="off" style="width:9rem" />
+    <div class="row"><input id="l-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="PIN (4 Ziffern)" aria-label="PIN (4 Ziffern)" autocomplete="off" style="width:9rem" />
       <button type="button" id="l-pinbtn">Anmelden</button></div>` : ''}
     <div id="l-msg"></div><div class="row"><button value="cancel">Abbrechen</button></div></form>`;
   document.body.append(dlg);
@@ -93,7 +99,7 @@ function renderUser() {
   }
   const name = session.name || u.displayName || u.email || '?';
   const initials = name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
-  el.innerHTML = `<a class="avatar" href="#/admin" title="${esc(name)}${session.isAdmin ? ' (Admin)' : ''}">${esc(initials)}</a>`;
+  el.innerHTML = `<a class="avatar" href="#/admin" title="${esc(name)}${session.isAdmin ? ' (Admin)' : ''}" aria-label="Verwaltung – angemeldet als ${esc(name)}">${esc(initials)}</a>`;
 }
 
 let tippenOpen = false; // Tipprunde offen und gefüllt?

@@ -1,7 +1,5 @@
 import { getTippfete, getTippfeteCounts, currentMembers, getVote, voteTippfete } from '../db.js';
-import { $ } from '../util.js';
-import { db } from '../firebase.js';
-import { esc } from '../util.js';
+import { esc, $, isDenied } from '../util.js';
 
 /** "2027-01-16" -> Date (lokal, Mitternacht) */
 const parseDay = (d) => { const [y, m, t] = d.split('-').map(Number); return new Date(y, m - 1, t); };
@@ -12,7 +10,7 @@ export async function renderTippfete(app) {
   try { t = await getTippfete(); }
   catch (e) {
     console.error('Tippfete: Termin lesen (settings/tippfete)', e);
-    app.innerHTML = `<h1>Nächste Tippfete</h1><div class="msg err">Der Termin (Firestore-Dokument <code>settings/tippfete</code>) konnte nicht gelesen werden: ${esc(e.message)}<br>Fehlercode: <code>${esc(e.code ?? '–')}</code>. Prüfe, dass die Firestore-Regeln im selben Firebase-Projekt eingespielt sind, mit dem diese Seite gebaut wurde (<code>${esc(String(db.app.options.projectId))}</code>), und dass es die Datenbank „(default)“ ist.</div>`;
+    app.innerHTML = '<h1>Nächste Tippfete</h1><div class="msg err">Der Termin kann gerade nicht geladen werden. Bitte später noch einmal versuchen.</div>';
     return;
   }
   if (!t) {
@@ -80,8 +78,7 @@ async function renderPoll(open) {
       $('#pres').innerHTML = resultHtml(await getTippfeteCounts());
       upd();
     } catch (e) {
-      const denied = /permission/i.test(`${e?.code} ${e?.message}`);
-      $('#pmsg').innerHTML = `<div class="msg err">${denied ? 'Die Abstimmung ist gerade nicht möglich.' : esc(e.message)}</div>`;
+      $('#pmsg').innerHTML = `<div class="msg err">${isDenied(e) ? 'Die Abstimmung ist gerade nicht möglich.' : esc(e.message)}</div>`;
       upd();
     }
   });

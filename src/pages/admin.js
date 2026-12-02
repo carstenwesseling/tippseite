@@ -10,17 +10,16 @@ import { detectHalbserie, nameFromFilename, roundCode, roundLabel, sameHalbserie
 import { buildTable } from '../scoring.js';
 import { resolveResults } from './table.js';
 import { buildTablePdf } from '../pdf.js';
-import { esc, $ } from '../util.js';
+import { esc, $, currentSeasonYear, downloadBlob, withBusy } from '../util.js';
 import { backfillSummaries } from '../overview.js';
 
 /** Zugriffsschutz für alle Verwaltungsseiten. Gibt true zurück, wenn der Nutzer Admin ist. */
 let ownerView = false; // Besitzer sieht zusätzlich "Benutzer" und "Alle Daten löschen"
 export function adminGate(app, session) {
   ownerView = Boolean(session.isOwner);
-  if (!session.user) { app.innerHTML = '<div class="msg warn">Bitte oben rechts mit Google anmelden.</div>'; return false; }
+  if (!session.user) { app.innerHTML = '<div class="msg warn">Die Verwaltung ist nur für Admins. Bitte oben rechts anmelden.</div>'; return false; }
   if (!session.isAdmin) {
-    app.innerHTML = `<div class="msg err">${esc(session.user.email)} ist nicht als Admin freigeschaltet.
-      Lege in Firestore ein Dokument <code>admins/${esc(session.user.email.toLowerCase())}</code> an.</div>
+    app.innerHTML = `<div class="msg err">${esc(session.user.email)} ist nicht als Admin freigeschaltet. Bitte wende dich an den Besitzer der Seite.</div>
       <div class="row" style="margin-inline:max(16px,env(safe-area-inset-left,0px))"><button data-logout>Abmelden</button></div>`;
     return false;
   }
@@ -39,12 +38,11 @@ export async function renderAdmin(app, session, flash = '') {
   if (!adminGate(app, session)) return;
   const rounds = await listRounds({ fresh: true });
   syncRoundIndex(rounds).catch((e) => console.error('Halbserien-Index nicht aktualisiert:', e)); // legt den Index beim ersten Besuch an
-  const now = new Date();
-  const thisYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  const thisYear = currentSeasonYear();
   app.innerHTML = `
     ${adminNav('upload')}
     ${flash}
-    <div class="row"><button class="primary" id="pdf"${rounds.length ? '' : ' disabled'}>Aktuelle Halbserie als PDF</button><button class="primary" id="pdfshare"${rounds.length ? '' : ' disabled'}>PDF teilen (WhatsApp)</button><span id="pdfmsg" class="muted"></span></div>
+    <div class="row"><button class="primary" id="pdf"${rounds.length ? '' : ' disabled'}>Aktuelle Halbserie als PDF</button><button class="primary" id="pdfshare"${rounds.length ? '' : ' disabled'}>PDF teilen (WhatsApp)</button><span id="pdfmsg" class="muted" role="status"></span></div>
     <div class="card"><h3>Excel hochladen</h3>
       <p class="muted">Eine ganze Tippdatei <em>oder</em> einzelne Arbeitsblätter (je Mitspieler eine Datei, auch mehrere auf einmal).
         Saison und Hin-/Rückrunde werden aus dem Dateinamen erkannt (z. B. „Rückrunde 2526“, „22-23 H“) und können geändert werden.</p>
@@ -63,8 +61,8 @@ export async function renderAdmin(app, session, flash = '') {
     <div class="card"><h3>Vorhandene Halbserien</h3>
       ${rounds.map((r) => `<div class="row${r.liga === 2 ? ' liga2' : ''}"><a href="#/runde/${esc(r.id)}">${esc(roundLabel(r))} · ${r.playerCount} Mitspieler</a>
         <button data-del="${esc(r.id)}">Löschen</button></div>`).join('') || '<span class="muted">Keine</span>'}
-      <div class="row"><button id="refresh">Ergebnisse von OpenLigaDB jetzt aktualisieren</button><span id="refmsg" class="muted"></span></div>
-      <div class="row"><button id="summ" title="Speichert die Tabellen abgeschlossener Halbserien, damit die Bestenliste schnell lädt.">Tabellen für die Bestenliste berechnen</button><span id="summmsg" class="muted"></span></div>
+      <div class="row"><button id="refresh">Ergebnisse von OpenLigaDB jetzt aktualisieren</button><span id="refmsg" class="muted" role="status"></span></div>
+      <div class="row"><button id="summ" title="Speichert die Tabellen abgeschlossener Halbserien, damit die Bestenliste schnell lädt.">Tabellen für die Bestenliste berechnen</button><span id="summmsg" class="muted" role="status"></span></div>
     </div>
     ${session.isOwner ? `<div class="card"><h3>Alle Daten löschen</h3>
       <p class="muted">Löscht alle Halbserien samt Mitspielern, alle Mitglieder und die zwischengespeicherten Ergebnisse. Admin-Zugänge bleiben bestehen.
@@ -379,10 +377,10 @@ export async function renderAdmin(app, session, flash = '') {
     });
   }
 
-  app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+  app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
     if (!confirm('Halbserie wirklich löschen?')) return;
-    await deleteRound(b.dataset.del);
-    renderAdmin(app, session);
+    withBusy(b, async () => { await deleteRound(b.dataset.del); renderAdmin(app, session); },
+      (e) => renderAdmin(app, session, `<div class="msg err" role="alert">Löschen fehlgeschlagen: ${esc(e.message)}</div>`));
   }));
 
   if ($('#wipe')) {
@@ -413,13 +411,7 @@ export async function renderAdmin(app, session, flash = '') {
     const blob = await buildTablePdf(table, spieltage, roundLabel(r));
     return { blob, name: `Tabelle_${roundCode(r)}.pdf`, title: roundLabel(r) };
   };
-  const download = ({ blob, name }) => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  };
+  const download = ({ blob, name }) => downloadBlob(blob, name);
   const pdfAction = (btn, fn) => btn.addEventListener('click', async () => {
     $('#pdfmsg').textContent = 'Erzeuge PDF …';
     try { await fn(await makePdf()); $('#pdfmsg').textContent = ''; }

@@ -1,5 +1,5 @@
 import { listRounds, saveRoundSummary } from '../db.js';
-import { esc } from '../util.js';
+import { esc, sortTh } from '../util.js';
 import { normName, samePerson, roundLabel } from '../halbserie.js';
 import { computeOverview, computeSummary, summaryStale } from '../overview.js';
 import { pointsCardHtml } from './punkte.js';
@@ -76,7 +76,7 @@ export async function renderBestenliste(app, session) {
     if (sort.dir < 0) rows.reverse();
     return rows;
   };
-  const th = (key, cls, label) => `<th class="${cls} sortable" data-sort="${key}">${label}${sort.key === key ? (sort.dir > 0 === (key === 'name') ? ' ▲' : ' ▼') : ''}</th>`;
+  const th = (key, cls, label) => sortTh({ key, label, cls, on: sort.key === key, asc: sort.dir > 0 === (key === 'name') });
   const render = () => {
     ({ list: all, halbserien: nRounds, days: bestDays, maxDays } = aggregate(scope));
     const rows = body();

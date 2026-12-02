@@ -2,7 +2,7 @@ import { getTipping, listTippers, getTips, saveTips, registerExcelMail, withdraw
 import { buildTipWorkbook, tipFileName } from '../tipsheet.js';
 import { shortName, officialName } from '../teams.js';
 import { tipStatus, findPlayer, hasStarted, validTipCount } from '../tipstatus.js';
-import { esc, $ } from '../util.js';
+import { esc, $, isDenied, EMAIL_RE, downloadBlob } from '../util.js';
 
 const K_WHO = 'tipp-wer-v1';
 // Entwurf je Halbserie und Mitspieler (v1 war nicht an die Halbserie gebunden und wird beim ersten Laden übernommen)
@@ -25,15 +25,14 @@ function row(m) {
     <span class="t g" title="${esc(officialName(m.away))}"><span class="full">${esc(officialName(m.away))}</span><span class="short">${esc(shortName(m.away))}</span></span></div>`;
 }
 
-const denied = (e) => e?.code === 'permission-denied' || /permission/i.test(e?.message ?? '');
-
 export async function renderTippen(app, session) {
   let tipping, members;
   try {
     [tipping, members] = await Promise.all([getTipping(), listTippers({ onlyActive: true })]);
   } catch (e) {
-    app.innerHTML = denied(e)
-      ? `<h1>Tippen</h1><div class="msg err">Keine Berechtigung zum Lesen der Tipprunde. Die neuen Firestore-Regeln sind vermutlich noch nicht eingespielt: <code>npx firebase-tools deploy --only firestore:rules</code></div>`
+    console.error('Tipprunde laden', e);
+    app.innerHTML = isDenied(e)
+      ? '<h1>Tippen</h1><div class="msg err">Die Tipprunde kann gerade nicht geladen werden. Bitte später noch einmal versuchen oder der Verwaltung Bescheid geben.</div>'
       : `<h1>Tippen</h1><div class="msg err">Die Tipprunde konnte nicht geladen werden: ${esc(e.message)}</div>`;
     return;
   }
@@ -170,11 +169,13 @@ export async function renderTippen(app, session) {
   const sheet = () => buildTipWorkbook({ title: tipping.title, playerName: member().name, order, tips: numericTips() });
 
   $('#dl').addEventListener('click', async () => {
-    const buf = await sheet();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    a.download = tipFileName(tipping.title, member().name);
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const btn = $('#dl'); btn.disabled = true;
+    try {
+      const buf = await sheet();
+      downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), tipFileName(tipping.title, member().name));
+    } catch (e) {
+      msg(`<span class="warnline">Der Tippschein konnte nicht erstellt werden: ${esc(e.message)}</span>`);
+    } finally { btn.disabled = !who; }
   });
 
   async function submit() {
@@ -191,7 +192,7 @@ export async function renderTippen(app, session) {
       const text = 'Tipp abgeschickt und dauerhaft gespeichert.';
       msg(`<span class="okline">${esc(text)}</span>`);
     } catch (e) {
-      msg(`<span class="warnline">Speichern fehlgeschlagen${denied(e) ? ' (die Tipprunde ist geschlossen oder das erste Spiel hat begonnen)' : ''}: ${esc(e.message)}</span>`);
+      msg(`<span class="warnline">Speichern fehlgeschlagen${isDenied(e) ? ' (die Tipprunde ist geschlossen oder das erste Spiel hat begonnen)' : ''}: ${esc(e.message)}</span>`);
     }
     refresh();
   }
@@ -210,7 +211,7 @@ export async function renderTippen(app, session) {
       await load();
       msg('<span class="okline">Du bist aus der Liste der Tipper genommen. Danke für die bisherige Teilnahme!</span>');
     } catch (e) {
-      msg(`<span class="warnline">Austragen fehlgeschlagen${denied(e) ? ' (das erste Spiel hat begonnen oder die Firestore-Regeln sind nicht aktuell)' : ''}: ${esc(e.message)}</span>`);
+      msg(`<span class="warnline">Austragen fehlgeschlagen${isDenied(e) ? ' (das erste Spiel hat begonnen)' : ''}: ${esc(e.message)}</span>`);
       $('#wd').disabled = false;
     }
   });
@@ -219,13 +220,13 @@ export async function renderTippen(app, session) {
   $('#mailgo').addEventListener('click', async () => {
     const m = member(); if (!m) return;
     const to = $('#mailto').value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(to)) { msg('<span class="warnline">Bitte eine gültige E-Mail-Adresse eintragen.</span>'); $('#mailto').focus(); return; }
+    if (!EMAIL_RE.test(to)) { msg('<span class="warnline">Bitte eine gültige E-Mail-Adresse eintragen.</span>'); $('#mailto').focus(); return; }
     const go = $('#mailgo'); go.disabled = true;
     try {
       await registerExcelMail(who, to);
       m.sendExcel = true; lset(K_MAIL(who), to);
     } catch (e) {
-      msg(`<span class="warnline">Die Adresse konnte nicht hinterlegt werden${denied(e) ? ' (Firestore-Regeln nicht aktuell)' : ''}: ${esc(e.message)}</span>`);
+      msg(`<span class="warnline">Die Adresse konnte nicht hinterlegt werden${isDenied(e) ? ' (keine Berechtigung – bitte der Verwaltung Bescheid geben)' : ''}: ${esc(e.message)}</span>`);
       go.disabled = false; return;
     }
     msg(`<span class="okline">Adresse ${esc(to)} gespeichert.</span>`);
