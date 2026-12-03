@@ -313,6 +313,21 @@ export async function deleteMember(id) {
   await syncFans();
 }
 
+// ---- Vereinslogos ----
+// teamLogos/{id}: { name, data (PNG, 64 px, als data-URL), source (Link von OpenLigaDB), updatedAt } öffentlich lesbar;
+// settings/teamLogoIndex: { teams: { id -> { name, source, ok, updatedAt, error? } } } – Übersicht für das Nachladen (nur Admins schreiben).
+const TEAM_LOGO_INDEX = () => doc(db, 'settings', 'teamLogoIndex');
+export async function getTeamLogo(id) {
+  const s = await getDoc(doc(db, 'teamLogos', id));
+  return s.exists() ? s.data() : null;
+}
+export const saveTeamLogo = (id, data) => setDoc(doc(db, 'teamLogos', id), data);
+export async function getTeamLogoIndex() {
+  const s = await getDoc(TEAM_LOGO_INDEX());
+  return s.exists() ? s.data().teams ?? {} : {};
+}
+export const saveTeamLogoIndex = (teams) => setDoc(TEAM_LOGO_INDEX(), { teams, updatedAt: Date.now() });
+
 // ---- „Fan von“ ----
 // members/{id}.fan = { team, icon } (nur Admins); settings/fans = { byName: { Name -> { team, icon } }, updatedAt } öffentlich lesbar,
 // damit die öffentlichen Seiten das Vereinslogo hinter den Namen zeigen können. Wird aus den Mitgliedern neu erzeugt.

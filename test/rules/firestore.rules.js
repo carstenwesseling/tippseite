@@ -104,3 +104,13 @@ describe('Fan von (settings/fans)', () => {
     await assertSucceeds(getDoc(doc(guest(), 'settings', 'fans')));
   });
 });
+
+describe('Vereinslogos (teamLogos)', () => {
+  it('öffentlich lesbar, schreiben nur Admins', async () => {
+    await seed();
+    const data = { name: 'Borussia Dortmund', data: 'data:image/png;base64,AAAA', source: 'https://x/bvb.png', updatedAt: Date.now() };
+    await assertFails(setDoc(doc(guest(), 'teamLogos', 'dortmund'), data));
+    await assertSucceeds(setDoc(doc(admin(), 'teamLogos', 'dortmund'), data));
+    await assertSucceeds(getDoc(doc(guest(), 'teamLogos', 'dortmund')));
+  });
+});

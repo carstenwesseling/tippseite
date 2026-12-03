@@ -33,6 +33,7 @@ export const session = { user: null, isAdmin: false, isOwner: false, name: '' };
 
 const main = $('#app');
 let routeSeq = 0;
+let logoSyncStarted = false; // Vereinslogos: einmal je Sitzung beim Öffnen der Verwaltung fehlende nachladen
 
 // Höhe der Kopfzeile als CSS-Variable (am Handy zweizeilig): sticky Elemente darunter kleben direkt an ihr.
 const bar = document.querySelector('.bar');
@@ -58,6 +59,12 @@ async function route() {
   }
   app.innerHTML = '<p class="muted">Lade …</p>';
   await loadFans(); // Vereinslogos hinter den Namen (gecacht, ohne Daten einfach keine)
+  if (page === 'admin' && session.isAdmin && !logoSyncStarted) {
+    logoSyncStarted = true; // im Hintergrund, blockiert die Verwaltung nicht
+    import('./logosync.js').then((m) => m.syncTeamLogos())
+      .then((r) => { if (r.updated || r.failed.length) console.info('Vereinslogos:', r); })
+      .catch((e) => console.warn('Vereinslogos nicht aktualisiert:', e));
+  }
   try {
     if (page === 'bestenliste' && id) await renderBestenlisteMember(app, session, decodeURIComponent(id));
     else if (page === 'bestenliste') await renderBestenliste(app, session);
