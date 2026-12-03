@@ -513,3 +513,10 @@ img.fan { display: inline-block; width: 16px; height: 16px; object-fit: contain;
 .sp-m .nm { min-width: 0; overflow-wrap: anywhere; }
 img.tl { flex: none; width: 14px; height: 14px; object-fit: contain; }
 @media (max-width: 640px) { img.tl { width: 12px; height: 12px; } .sp-m .h, .sp-m .a { gap: 4px; } }
+
+/* Vereinslogos: Startseite (an der Innenseite der Namen) und getippte Tabelle (vor dem Namen) */
+.st-c .tm .h, .st-c .tm .a { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.st-c .tm .h { justify-content: flex-end; }
+.st-c .tm .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-tab .tmi { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .st-c .tm .h, .st-c .tm .a, .gt-tab .tmi { gap: 4px; } }
