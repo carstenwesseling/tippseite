@@ -503,9 +503,6 @@ img.fan { display: inline-block; width: 16px; height: 16px; object-fit: contain;
 .gt-tab .pk { font-weight: 700; }
 .gt-tab .c1 { width: 40px; } .gt-tab .rk { font: 700 16px/1 var(--display); color: var(--muted); }
 .gt-tab .gt-e { color: var(--muted); border-left: 1px solid var(--line); }
-.gt-tab .gt-d { font: 700 13px var(--display); color: var(--muted); white-space: nowrap; }
-.gt-tab .gt-d.up { color: var(--pitch); } .gt-tab .gt-d.dn { color: #b3261e; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .gt-tab .gt-d.dn { color: #ff8a80; } }
 .gt-tab .full { display: none; }
 @media (min-width: 760px) { .gt-tab .full { display: inline; } .gt-tab .short { display: none; } }
 @media (max-width: 640px) { .gt-tab .dt { display: none; } .gt-tab td, .gt-tab th { padding-inline: 4px; } .gt-head h2 { font-size: 28px; } }

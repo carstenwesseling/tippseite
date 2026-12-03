@@ -37,12 +37,7 @@ export async function renderGetippt(app, session, roundId, name) {
     !matches.length ? 'OpenLigaDB ist nicht erreichbar: Die Tabelle enthält nur die Tipps, ohne Hinrunde und ohne Vergleich mit der echten Tabelle.' : '',
   ].filter(Boolean).join(' ');
 
-  const delta = (r) => {
-    const e = realRank.get(r.key);
-    if (e == null) return '<td class="gt-e">–</td><td class="gt-d">–</td>';
-    const d = e - r.rank; // positiv: getippt besser als echt
-    return `<td class="gt-e">${e}.</td><td class="gt-d ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}" aria-label="${d ? `${Math.abs(d)} ${d > 0 ? 'besser' : 'schlechter'} als echt` : 'wie echt'}">${d > 0 ? `▲ ${d}` : d < 0 ? `▼ ${-d}` : '–'}</td>`;
-  };
+  const echt = (r) => { const e = realRank.get(r.key); return `<td class="gt-e">${e == null ? '–' : `${e}.`}</td>`; };
 
   app.innerHTML = `<div class="sp gt">
     <a class="back" href="${back}" style="margin-inline:0">← Zu den Spielen von ${esc(name)}</a>
@@ -50,11 +45,11 @@ export async function renderGetippt(app, session, roundId, name) {
     ${warn ? `<div class="msg warn">${esc(warn)}</div>` : ''}
     <div class="gt-wrap"><table class="gt-tab">
       <thead><tr><th class="c1">Pl.</th><th class="tm">Verein</th><th>Sp.</th><th class="dt">S</th><th class="dt">U</th><th class="dt">N</th><th class="dt">Tore</th><th>Diff.</th><th class="pk">Pkt.</th>
-        ${real.length ? '<th class="gt-e" title="Echter Tabellenplatz heute">Echt</th><th class="gt-d" title="Getippt gegenüber echt">±</th>' : ''}</tr></thead>
+        ${real.length ? '<th class="gt-e" title="Echter Tabellenplatz heute">Echt</th>' : ''}</tr></thead>
       <tbody>${table.map((r) => `<tr><td class="c1"><span class="rk">${r.rank}</span></td><td class="tm">${team(r.team)}</td><td>${r.sp}</td>
         <td class="dt">${r.s}</td><td class="dt">${r.u}</td><td class="dt">${r.n}</td><td class="dt">${r.tore}:${r.gegen}</td><td>${signed(r.diff)}</td><td class="pk">${r.pkt}</td>
-        ${real.length ? delta(r) : ''}</tr>`).join('')}</tbody></table></div>
-    ${real.length ? '<p class="sp-more">Echt = echter Tabellenplatz heute · ▲ getippt besser als echt, ▼ schlechter · Reihenfolge: Punkte, Tordifferenz, Tore</p>' : ''}
+        ${real.length ? echt(r) : ''}</tr>`).join('')}</tbody></table></div>
+    ${real.length ? '<p class="sp-more">Echt = echter Tabellenplatz heute · Reihenfolge: Punkte, Tordifferenz, Tore</p>' : ''}
   </div>`;
   window.scrollTo(0, 0);
 }
