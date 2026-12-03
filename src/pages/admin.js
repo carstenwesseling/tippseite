@@ -51,6 +51,7 @@ export async function renderAdmin(app, session, flash = '') {
         ${endControls(r)}<button data-del="${esc(r.id)}">Löschen</button></div><div class="endbox" data-endbox="${esc(r.id)}" hidden></div>`).join('') || '<span class="muted">Keine</span>'}
       <div class="row"><button id="refresh">Ergebnisse von OpenLigaDB jetzt aktualisieren</button><span id="refmsg" class="muted" role="status"></span></div>
       <div class="row"><button id="summ" title="Speichert die Tabellen abgeschlossener Halbserien, damit die Bestenliste schnell lädt.">Tabellen für die Bestenliste berechnen</button><span id="summmsg" class="muted" role="status"></span></div>
+      <div class="row"><button id="logos" title="Holt die Logos aller Vereine der 1.–3. Liga (aktuelle Saison) neu. Fehlende werden beim Öffnen der Verwaltung automatisch nachgeladen.">Vereinslogos aktualisieren</button><span id="logomsg" class="muted" role="status"></span></div>
     </div>
     ${session.isOwner ? `<div class="card"><h3>Alle Daten löschen</h3>
       <p class="muted">Löscht alle Halbserien samt Mitspielern, alle Mitglieder und die zwischengespeicherten Ergebnisse. Admin-Zugänge bleiben bestehen.
@@ -189,6 +190,12 @@ export async function renderAdmin(app, session, flash = '') {
     const r = await backfillSummaries(({ done, total }) => { $('#summmsg').textContent = `Berechne … ${done}/${total}`; });
     $('#summmsg').textContent = `${r.saved} Tabellen gespeichert, ${r.existing} waren schon vorhanden, ${r.open} Halbserien noch nicht abgeschlossen.`;
   }, (err) => { $('#summmsg').textContent = err.message; }));
+  $('#logos').addEventListener('click', () => withBusy($('#logos'), async () => {
+    $('#logomsg').textContent = 'Lade Vereinsliste …';
+    const { syncTeamLogos } = await import('../logosync.js');
+    const r = await syncTeamLogos({ force: true, onProgress: ({ done, total, name }) => { $('#logomsg').textContent = name ? `Logo ${done + 1}/${total}: ${name} …` : ''; } });
+    $('#logomsg').textContent = `${r.updated} Logos gespeichert (${r.teams} Vereine).${r.failed.length ? ` Nicht geladen: ${r.failed.join(', ')} – beim nächsten Öffnen der Verwaltung wird es erneut versucht.` : ''}`;
+  }, (err) => { $('#logomsg').textContent = `Fehlgeschlagen: ${err.message}`; }));
   $('#refresh').addEventListener('click', () => withBusy($('#refresh'), async () => {
     $('#refmsg').textContent = 'Lade …';
     const jahr = Number($('#jahr').value);

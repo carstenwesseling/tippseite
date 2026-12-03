@@ -75,6 +75,11 @@ service cloud.firestore {
         && request.resource.data.name == resource.data.name
         && getAfter(/databases/$(database)/documents/settings/tippfeteCounts).data.last == id;
     }
+    // Vereinslogos (klein, als Bild-Daten): öffentlich lesbar, schreiben nur Admins (Verwaltung holt sie von OpenLigaDB-Links).
+    match /teamLogos/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     // Mitgliederverwaltung: nur Admins.
     match /members/{id} {
       allow read, write: if isAdmin();

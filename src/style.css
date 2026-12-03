@@ -506,3 +506,10 @@ img.fan { display: inline-block; width: 16px; height: 16px; object-fit: contain;
 .gt-tab .full { display: none; }
 @media (min-width: 760px) { .gt-tab .full { display: inline; } .gt-tab .short { display: none; } }
 @media (max-width: 640px) { .gt-tab .dt { display: none; } .gt-tab td, .gt-tab th { padding-inline: 4px; } .gt-head h2 { font-size: 28px; } }
+
+/* Spiele-Seite: Vereinslogo direkt neben dem Ergebnis (Heim: Name · Logo | Ergebnis | Logo · Name) */
+.sp-m .h, .sp-m .a { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sp-m .h { justify-content: flex-end; } .sp-m .a { justify-content: flex-start; }
+.sp-m .nm { min-width: 0; overflow-wrap: anywhere; }
+img.tl { flex: none; width: 14px; height: 14px; object-fit: contain; }
+@media (max-width: 640px) { img.tl { width: 12px; height: 12px; } .sp-m .h, .sp-m .a { gap: 4px; } }
