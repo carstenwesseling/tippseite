@@ -25,6 +25,9 @@ Die Tipper (`tippers`, `tipperMail`) sind getrennt von den Mitgliedern der Mitgl
 ## Startseite
 `#/` zeigt den Countdown bis zum nächsten Anstoß (Eintrittskarte; nach jedem Anstoß zählt er bis zum nächsten), laufende Spiele mit Zwischenstand, den Tipper des letzten abgeschlossenen Spieltags (goldener Banner bei einem alleinigen Sieger, sonst alle mit dem besten Ergebnis) und für den laufenden bzw. nächsten Spieltag je Spiel die Tippverteilung (Heimsieg / Remis / Auswärtssieg, häufigster Tipp). Die Verteilung kommt aus der Halbserie; aus einer noch offenen Tipprunde erst ab dem ersten Anstoß, damit während der Tippabgabe nichts verraten wird. Die Tabelle der aktuellen Halbserie liegt unter `#/tabelle` („Halbserien“).
 
+## Bundesliga
+`#/bundesliga` zeigt die echte Tabelle der laufenden Saison (alle beendeten Spiele; Logo vor dem Verein, Sp./S/U/N/Tore/Diff./Pkt. und Form der letzten 5 Spiele), `#/bundesliga/spieltage` alle gespielten Spieltage der aktuellen Halbserie (laufende Spiele mit Zwischenstand). Daten von OpenLigaDB (über den Ergebnis-Cache), Umschalter wie bei den Halbserien.
+
 ## Nächste Tippfete
 **Verwaltung → Tippfete**: Datum, Uhrzeit und Ort (Freitext) eintragen. Die Seite „Nächste Tippfete“ zeigt den Termin als Eintrittskarte; „In Kalender übernehmen“ lädt ihn als `.ics`-Datei (mit Uhrzeit 4 Stunden, sonst ganztägig). Darunter steht die Umfrage (Komme / Komme nicht, Name aus der aktuellen Halbserie, einmal abstimmen, ohne Anmeldung); die Seite zeigt nur Anzahlen, die Verwaltung die Namen in zwei Listen und kann die Umfrage zurücksetzen. Gespeichert wird in `settings/tippfete`, `settings/tippfeteCounts` und `tippfeteVotes`; dafür müssen die Firestore-Regeln deployt sein (`npx firebase-tools deploy --only firestore:rules`).
 
