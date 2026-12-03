@@ -7,6 +7,7 @@ import { shortName, officialName } from '../teams.js';
 import { roundLabel } from '../halbserie.js';
 import { nameHtml } from '../fans.js';
 import { esc } from '../util.js';
+import { loadLogos, teamLogo } from '../logos.js';
 
 const team = (name) => `<span class="full">${esc(officialName(name))}</span><span class="short">${esc(shortName(name))}</span>`;
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
@@ -25,6 +26,7 @@ export async function renderGetippt(app, session, roundId, name) {
   const rueck = round.typ === 'rueck';
   const { games, base, tipped, missing } = tippedGames(round, matches, player.tips);
   const table = leagueTable(games);
+  await loadLogos(table.map((r) => r.team)); // Vereinslogo vor dem Namen
   const real = matches.length ? realTable(matches, round.typ) : [];
   const realRank = new Map(real.map((r) => [r.key, r.rank]));
 
@@ -46,7 +48,7 @@ export async function renderGetippt(app, session, roundId, name) {
     <div class="gt-wrap"><table class="gt-tab">
       <thead><tr><th class="c1">Pl.</th><th class="tm">Verein</th><th>Sp.</th><th class="dt">S</th><th class="dt">U</th><th class="dt">N</th><th class="dt">Tore</th><th>Diff.</th><th class="pk">Pkt.</th>
         ${real.length ? '<th class="gt-e" title="Echter Tabellenplatz heute">Echt</th>' : ''}</tr></thead>
-      <tbody>${table.map((r) => `<tr><td class="c1"><span class="rk">${r.rank}</span></td><td class="tm">${team(r.team)}</td><td>${r.sp}</td>
+      <tbody>${table.map((r) => `<tr><td class="c1"><span class="rk">${r.rank}</span></td><td class="tm"><span class="tmi">${teamLogo(r.team)}${team(r.team)}</span></td><td>${r.sp}</td>
         <td class="dt">${r.s}</td><td class="dt">${r.u}</td><td class="dt">${r.n}</td><td class="dt">${r.tore}:${r.gegen}</td><td>${signed(r.diff)}</td><td class="pk">${r.pkt}</td>
         ${real.length ? echt(r) : ''}</tr>`).join('')}</tbody></table></div>
     ${real.length ? '<p class="sp-more">Echt = echter Tabellenplatz heute · Reihenfolge: Punkte, Tordifferenz, Tore</p>' : ''}

@@ -11,6 +11,7 @@ import { shortName, officialName } from '../teams.js';
 import { roundLabel } from '../halbserie.js';
 import { esc, currentSeasonYear, focusKey, restoreFocus } from '../util.js';
 import { nameHtml } from '../fans.js';
+import { loadLogos, teamLogo } from '../logos.js';
 
 const LIVE_MS = 20 * 1000; // während Live-Spielen: „letzte Änderung“ bei OpenLigaDB prüfen
 const TZ = { timeZone: 'Europe/Berlin' };
@@ -72,6 +73,7 @@ export async function renderStart(app, session) {
     if (nextKickoff(nm)) { jahr += 1; matches = nm; }
   }
   const day = focusSpieltag(matches);
+  if (day !== null) await loadLogos(matches.filter((m) => m.spieltag === day).flatMap((m) => [m.home, m.away])); // Vereinslogos an den Karten
   const [tips, winners] = await Promise.all([
     day === null ? { list: [] } : tipsFor(rounds, jahr, typOf(day)),
     lastWinners(rounds, matchesOf),
@@ -106,7 +108,7 @@ export async function renderStart(app, session) {
     const col = (v, l) => `<div class="col${d.total && v === mx ? ' max' : ''}"><b>${pct(v, d.total)} %</b><i style="height:${Math.max(3, Math.round((d.total ? v / d.total : 0) * 64))}px"></i><span>${l} · ${v}</span></div>`;
     return `<article class="st-c${live ? ' live' : ''}">
       <div class="hd"><span>${whenShort(m.kickoff)}</span>${live ? '<span class="lv"><span class="live-dot" aria-hidden="true"></span>läuft</span>' : m.finished ? '<span>beendet</span>' : ''}</div>
-      <div class="tm"><span class="h">${team(m.home)}</span><span class="sc num">${score}</span><span class="a">${team(m.away)}</span></div>
+      <div class="tm"><span class="h"><span class="nm">${team(m.home)}</span>${teamLogo(m.home)}</span><span class="sc num">${score}</span><span class="a">${teamLogo(m.away)}<span class="nm">${team(m.away)}</span></span></div>
       ${d.total ? `<div class="cols" role="img" aria-label="${d.h} Heimsieg, ${d.x} Remis, ${d.a} Auswärtssieg">${col(d.h, '1')}${col(d.x, 'X')}${col(d.a, '2')}</div>
         <div class="fav"><span>häufigster Tipp</span><span><b>${d.top.join(' / ')}</b> · ${d.top.length > 1 ? 'je ' : ''}${d.topN}×</span></div>` : ''}
     </article>`;
