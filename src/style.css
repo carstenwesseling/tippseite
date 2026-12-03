@@ -483,8 +483,8 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--ink); }
 .tf-ics { margin-top: 6px; padding: 5px 10px; font-size: 13.5px; font-weight: 600; }
 
 /* „Fan von“: kleines Vereinslogo hinter dem Namen (Handy so klein wie möglich) */
-img.fan { display: inline-block; width: 16px; height: 16px; object-fit: contain; vertical-align: -3px; margin-left: 5px; }
-@media (max-width: 640px) { img.fan { width: 12px; height: 12px; vertical-align: -1px; margin-left: 3px; } }
+img.fan { display: inline-block; width: 20px; height: 20px; object-fit: contain; vertical-align: -4px; margin-left: 5px; }
+@media (max-width: 640px) { img.fan { width: 16px; height: 16px; vertical-align: -3px; margin-left: 3px; } }
 .fanc { white-space: nowrap; } .fanc select { max-width: 13rem; padding: 3px 6px; }
 
 /* Spiele-Seite: Link zur getippten Tabelle; Seite „Getippte Tabelle“ */
@@ -511,8 +511,8 @@ img.fan { display: inline-block; width: 16px; height: 16px; object-fit: contain;
 .sp-m .h, .sp-m .a { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sp-m .h { justify-content: flex-end; } .sp-m .a { justify-content: flex-start; }
 .sp-m .nm { min-width: 0; overflow-wrap: anywhere; }
-img.tl { flex: none; width: 14px; height: 14px; object-fit: contain; }
-@media (max-width: 640px) { img.tl { width: 12px; height: 12px; } .sp-m .h, .sp-m .a { gap: 4px; } }
+img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
+@media (max-width: 640px) { img.tl { width: 16px; height: 16px; } .sp-m .h, .sp-m .a { gap: 4px; } }
 
 /* Vereinslogos: Startseite (an der Innenseite der Namen) und getippte Tabelle (vor dem Namen) */
 .st-c .tm .h, .st-c .tm .a { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -520,3 +520,19 @@ img.tl { flex: none; width: 14px; height: 14px; object-fit: contain; }
 .st-c .tm .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-tab .tmi { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 640px) { .st-c .tm .h, .st-c .tm .a, .gt-tab .tmi { gap: 4px; } }
+
+/* Seite „Bundesliga“: Tabelle (wie Halbserien) und Spieltage (wie Spiele-Seite) */
+.bl-t { margin: 0; font: 700 26px/1.1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.bl-tab .c2 { text-align: left; min-width: 150px; }
+.bl-tab .tmi { display: inline-flex; align-items: center; gap: 6px; }
+.bl-tab .fm { white-space: nowrap; }
+.bl-tab .fm i { display: inline-grid; place-items: center; width: 17px; height: 17px; margin: 0 1px; border-radius: 3px; font: 700 11px/1 var(--text); font-style: normal; color: #fff; }
+.bl-tab .fm .fS { background: var(--pitch); } .bl-tab .fm .fU { background: var(--muted); } .bl-tab .fm .fN { background: #b3261e; }
+.bl-tab .full { display: none; }
+@media (min-width: 760px) { .bl-tab .full { display: inline; } .bl-tab .short { display: none; } }
+.sp-mh.bl-m, .sp-m.bl-m { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); }
+.sp-m.bl-m .res { text-align: center; }
+.sp-m.bl-m.live .res { color: var(--live); }
+.sp-m.bl-m.px .res { color: var(--muted); font-weight: 500; }
+.sp-dh .dn { font: 700 20px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+@media (max-width: 640px) { .bl-tab .tmi { gap: 4px; } }

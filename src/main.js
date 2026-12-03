@@ -4,6 +4,7 @@ import { esc, $, enableSort } from './util.js';
 import { renderHome } from './pages/home.js';
 import { renderStart } from './pages/start.js';
 import { renderGetippt } from './pages/getippt.js';
+import { renderBundesliga } from './pages/bundesliga.js';
 import { loadFans } from './fans.js';
 import { renderTable, stopPolling } from './pages/table.js';
 import { renderSpiele } from './pages/spiele.js';
@@ -80,6 +81,7 @@ async function route() {
     else if (page === 'runde' && id) await renderTable(app, session, id);
     else if (page === 'getippt' && id && id2) await renderGetippt(app, session, decodeURIComponent(id), decodeURIComponent(id2));
     else if (page === 'tabelle') await renderHome(app, session);
+    else if (page === 'bundesliga') await renderBundesliga(app, session, id);
     else await renderStart(app, session);
     if (seq === routeSeq) enableSort(app);
     try { sessionStorage.removeItem('reload-after-deploy'); } catch { /* optional */ }
@@ -140,6 +142,7 @@ function markNav() {
   const best = h.startsWith('#/bestenliste');
   const tippen = h.startsWith('#/tippen');
   const fete = h.startsWith('#/tippfete');
+  const bl = h.startsWith('#/bundesliga');
   const halbserien = h.startsWith('#/tabelle') || h.startsWith('#/runde') || h.startsWith('#/spiele') || h.startsWith('#/getippt');
   const cur = (sel, on) => { if (on) $(sel).setAttribute('aria-current', 'page'); else $(sel).removeAttribute('aria-current'); };
   cur('#nav-admin', admin);
@@ -147,7 +150,8 @@ function markNav() {
   cur('#nav-tippen', tippen);
   cur('#nav-tippfete', fete);
   cur('#nav-home', halbserien);
-  cur('#nav-start', !admin && !best && !tippen && !fete && !halbserien);
+  cur('#nav-bl', bl);
+  cur('#nav-start', !admin && !best && !tippen && !fete && !halbserien && !bl);
   // ausgegraut, wenn nichts angezeigt werden kann (Tipprunde nicht offen bzw. nicht angemeldet)
   $('#nav-tippen').classList.toggle('off', !tippenOpen);
   $('#nav-admin').classList.toggle('off', !session.user);
