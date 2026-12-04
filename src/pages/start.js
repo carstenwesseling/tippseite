@@ -135,7 +135,7 @@ export async function renderStart(app, session) {
           ${live.map((m) => `<div><span>${esc(shortName(m.home))} – ${esc(shortName(m.away))}</span><b class="num">${m.lh ?? 0}:${m.lg ?? 0}</b></div>`).join('')}</section>` : ''}
       </div>
       ${banner()}
-      ${day === null ? '' : `<div class="st-h"><h2>${day}. Spieltag – Tipps</h2><span>${tips.list.length ? `${tips.list.length} Tipper · ` : ''}1 = Heimsieg · X = Remis · 2 = Auswärtssieg</span></div>
+      ${day === null ? '' : `<div class="st-h"><h2>${day}. Spieltag – Tipps</h2>${tips.list.length ? `<span>${tips.list.length} Tipper</span>` : ''}</div>
       ${note ? `<div class="msg">${esc(note)}</div>` : ''}
       <div class="st-cards">${dayMatches.map(card).join('')}</div>`}
       ${tableRound ? `<p class="st-more"><a href="#/tabelle">Zur Tabelle der ${esc(roundLabel(tableRound))} →</a></p>` : ''}
