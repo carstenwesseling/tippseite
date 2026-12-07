@@ -165,9 +165,11 @@ export async function renderTable(app, session, id) {
     return [...table].sort((a, b) => {
       const x = sortVal(a, sort.key), y = sortVal(b, sort.key);
       const c = typeof x === 'string' ? x.localeCompare(y, 'de') : x - y;
-      return sign * c || b.total - a.total || a.name.localeCompare(b.name, 'de');
+      return sign * c || b.total - a.total || tie(a) - tie(b) || a.name.localeCompare(b.name, 'de');
     });
   };
+  // Gleichstand wie in der Ansicht Platzierung: wer am Vortag vorn lag (eindeutiger Platz nach dem letzten gezeigten Spieltag)
+  const tie = (r) => ur[table.indexOf(r)][n - 1];
   const th = (key, label, cls) => sortTh({ key, label, cls, on: sort.key === key, asc: sort.dir === 'asc' });
   const tableHtml = () => `<table><thead><tr>${th('rank', '#', 'c1')}${th('name', 'Name', 'c2')}${shown.map((d) => th(`d${d}`, d, `day${d === cur ? ' cur' : ''}`)).join('')}
     ${th('zwei', '2er', 'stat sep')}${th('eins', '1er', 'stat')}${th('total', 'Pkt', 'ct')}</tr></thead><tbody>${sortedRows().map((r) => `
