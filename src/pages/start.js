@@ -114,8 +114,8 @@ export async function renderStart(app, session) {
     </article>`;
   };
 
-  // Paarung mit Logos: Logo · Heim – Gast · Logo
-  const pair = (m) => `${teamLogo(m.home)}<span class="nm">${esc(shortName(m.home))} – ${esc(shortName(m.away))}</span>${teamLogo(m.away)}`;
+  // Paarung mit Logos innen, wie bei den Karten: Heim · Logo – Logo · Gast
+  const pair = (m) => `<span class="nm">${esc(shortName(m.home))}</span>${teamLogo(m.home)}<span>–</span>${teamLogo(m.away)}<span class="nm">${esc(shortName(m.away))}</span>`;
 
   let matchesLive = new Set();
   const draw = () => {
