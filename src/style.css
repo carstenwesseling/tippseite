@@ -536,3 +536,9 @@ img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .sp-m.bl-m.px .res { color: var(--muted); font-weight: 500; }
 .sp-dh .dn { font: 700 20px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 @media (max-width: 640px) { .bl-tab .tmi { gap: 4px; } }
+
+/* Startseite: Logos bei „Nächster Anstoß“ und „Jetzt live“ (Logo · Heim – Gast · Logo) */
+.st-kick .games .pr, .st-live .pr { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.st-kick .games .pr .nm, .st-live .pr .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Bundesliga-Tabelle: laufendes Spiel hinter dem Namen */
+.bl-lv { color: var(--live); font: 600 12px/1 var(--text); white-space: nowrap; }

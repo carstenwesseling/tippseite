@@ -52,4 +52,15 @@ describe('tippedGames / realTable', () => {
     expect(by(realTable(season, 'hin')).A).toMatchObject({ sp: 1, pkt: 3 });
     expect(by(realTable(season, 'rueck')).A).toMatchObject({ sp: 2, pkt: 3 });
   });
+  it('Live-Tabelle: laufende Spiele zählen mit dem Zwischenstand', () => {
+    const now = 1000;
+    const ms = [
+      { home: 'A', away: 'B', spieltag: 1, finished: true, h: 1, g: 0, kickoff: 0 },
+      { home: 'B', away: 'C', spieltag: 2, finished: false, lh: 2, lg: 0, kickoff: 500 },
+      { home: 'A', away: 'C', spieltag: 3, finished: false, kickoff: 5000 },
+    ];
+    expect(by(realTable(ms, 'rueck', { now })).B).toMatchObject({ sp: 1, pkt: 0 });
+    expect(by(realTable(ms, 'rueck', { live: true, now })).B).toMatchObject({ sp: 2, pkt: 3, tore: 2 });
+    expect(by(realTable(ms, 'rueck', { live: true, now })).A).toMatchObject({ sp: 1 });
+  });
 });

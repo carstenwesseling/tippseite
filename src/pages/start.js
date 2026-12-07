@@ -73,7 +73,7 @@ export async function renderStart(app, session) {
     if (nextKickoff(nm)) { jahr += 1; matches = nm; }
   }
   const day = focusSpieltag(matches);
-  if (day !== null) await loadLogos(matches.filter((m) => m.spieltag === day).flatMap((m) => [m.home, m.away])); // Vereinslogos an den Karten
+  await loadLogos(matches.flatMap((m) => [m.home, m.away])); // Vereinslogos (nur 18 Vereine): Karten, nächster Anstoß, live
   const [tips, winners] = await Promise.all([
     day === null ? { list: [] } : tipsFor(rounds, jahr, typOf(day)),
     lastWinners(rounds, matchesOf),
@@ -114,6 +114,9 @@ export async function renderStart(app, session) {
     </article>`;
   };
 
+  // Paarung mit Logos: Logo · Heim – Gast · Logo
+  const pair = (m) => `${teamLogo(m.home)}<span class="nm">${esc(shortName(m.home))} – ${esc(shortName(m.away))}</span>${teamLogo(m.away)}`;
+
   let matchesLive = new Set();
   const draw = () => {
     const now = Date.now();
@@ -129,10 +132,10 @@ export async function renderStart(app, session) {
       <div class="st-top">
         <section class="ticket st-kick" aria-label="Nächster Anstoß"><div class="main"><div class="eyebrow">Nächster Anstoß</div>
           <h2>${n ? esc(when(n.at)) : 'Saisonpause'}</h2>
-          <div class="games">${n ? n.matches.map((m) => `<span>${esc(shortName(m.home))} – ${esc(shortName(m.away))}</span>`).join('') : '<span>Der nächste Spielplan steht noch nicht fest.</span>'}</div></div>
+          <div class="games">${n ? n.matches.map((m) => `<span class="pr">${pair(m)}</span>`).join('') : '<span>Der nächste Spielplan steht noch nicht fest.</span>'}</div></div>
           <div class="stub" id="st-cd" role="timer" aria-live="off">${stub(n)}</div></section>
         ${live.length ? `<section class="st-live" aria-label="Laufende Spiele"><h3><span class="live-dot" aria-hidden="true"></span>Jetzt live</h3>
-          ${live.map((m) => `<div><span>${esc(shortName(m.home))} – ${esc(shortName(m.away))}</span><b class="num">${m.lh ?? 0}:${m.lg ?? 0}</b></div>`).join('')}</section>` : ''}
+          ${live.map((m) => `<div><span class="pr">${pair(m)}</span><b class="num">${m.lh ?? 0}:${m.lg ?? 0}</b></div>`).join('')}</section>` : ''}
       </div>
       ${banner()}
       ${day === null ? '' : `<div class="st-h"><h2>${day}. Spieltag – Tipps</h2>${tips.list.length ? `<span>${tips.list.length} Tipper</span>` : ''}</div>

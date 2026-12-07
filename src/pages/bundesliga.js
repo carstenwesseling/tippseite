@@ -5,7 +5,7 @@ import { realTable } from '../ligatabelle.js';
 import { currentHalf, playedDays, formOf } from '../bundesliga.js';
 import { matchState } from '../openliga.js';
 import { loadLogos, teamLogo } from '../logos.js';
-import { shortName, officialName } from '../teams.js';
+import { shortName, officialName, teamKey } from '../teams.js';
 import { esc, currentSeasonYear } from '../util.js';
 
 const TZ = { timeZone: 'Europe/Berlin' };
@@ -42,14 +42,16 @@ export async function renderBundesliga(app, session, view) {
         : '<div class="msg">In dieser Halbserie wurde noch kein Spieltag gespielt.</div>'}
       <p class="sp-more">Laufende Spiele mit Zwischenstand (rot), noch nicht angepfiffene grau.</p></div>`;
   } else {
-    const table = realTable(matches, 'rueck'); // alle beendeten Spiele der Saison
+    const table = realTable(matches, 'rueck', { live: true }); // alle beendeten Spiele der Saison, laufende mit Zwischenstand
     await loadLogos(table.map((r) => r.team));
+    const liveKeys = new Set(matches.filter((m) => matchState(m) === 'live').flatMap((m) => [teamKey(m.home), teamKey(m.away)]));
+    const lv = (r) => (liveKeys.has(r.key) ? '<span class="bl-lv"><span class="live-dot" aria-hidden="true"></span>live</span>' : '');
     const lastDay = Math.max(0, ...matches.filter((m) => m.finished).map((m) => m.spieltag));
     const form = (r) => formOf(matches, r.team).map((x) => `<i class="f${x}" title="${FORM[x]}">${x}</i>`).join('');
-    app.innerHTML = `${head(`Stand ${new Date(api.updatedAt).toLocaleDateString('de-DE')} · nach ${lastDay}. Spieltag · nur beendete Spiele`)}
+    app.innerHTML = `${head(`Stand ${new Date(api.updatedAt).toLocaleDateString('de-DE')} · nach ${lastDay}. Spieltag${liveKeys.size ? ' · laufende Spiele mit Zwischenstand' : ''}`)}
       <div class="wrap bl-wrap" tabindex="0" aria-label="Bundesliga-Tabelle, seitlich scrollbar"><table class="bl-tab">
         <thead><tr><th class="c1">#</th><th class="c2">Verein</th><th>Sp.</th><th>S</th><th>U</th><th>N</th><th>Tore</th><th>Diff.</th><th class="fm">Form</th><th class="ct">Pkt</th></tr></thead>
-        <tbody>${table.map((r) => `<tr><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2"><span class="tmi">${teamLogo(r.team)}${nm(r.team)}</span></td>
+        <tbody>${table.map((r) => `<tr><td class="c1"><span class="rk">${r.rank}</span></td><td class="c2"><span class="tmi">${teamLogo(r.team)}${nm(r.team)}${lv(r)}</span></td>
           <td>${r.sp}</td><td>${r.s}</td><td>${r.u}</td><td>${r.n}</td><td>${r.tore}:${r.gegen}</td><td>${signed(r.diff)}</td>
           <td class="fm" aria-label="Form: ${formOf(matches, r.team).map((x) => FORM[x]).join(', ')}">${form(r)}</td><td class="ct">${r.pkt}</td></tr>`).join('')}</tbody></table></div>
       <div class="gut hint"><span>Form: letzte 5 Spiele, ältestes links (S = Sieg, U = Unentschieden, N = Niederlage)</span><span>Reihenfolge: Punkte, Tordifferenz, Tore</span></div>`;

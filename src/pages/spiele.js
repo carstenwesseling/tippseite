@@ -38,7 +38,7 @@ export async function renderSpiele(app, session, roundId, name, day) {
 
   const showAll = day === 'alle';
   const dayNo = showAll ? null : Number(day);
-  const groups = showAll ? all : all.filter((g) => g.day === dayNo);
+  const groups = showAll ? [...all].reverse() : all.filter((g) => g.day === dayNo); // alle: letzter Spieltag oben
   if (!groups.length) {
     app.innerHTML = `<a class="back" href="${back}">← Zur Tabelle</a><div class="msg">Für Spieltag ${esc(day)} gibt es noch keine Ergebnisse.</div>`;
     return;

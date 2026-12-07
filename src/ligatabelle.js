@@ -1,5 +1,6 @@
 // Bundesliga-Tabelle aus Spielen (echte Ergebnisse oder Tipps): „Getippte Tabelle“ eines Mitspielers.
 import { teamKey } from './teams.js';
+import { matchState } from './openliga.js';
 
 const ok = (v) => Number.isInteger(v) && v >= 0;
 
@@ -55,7 +56,10 @@ export function tippedGames(round, seasonMatches, tips) {
   return { games, base, tipped, missing };
 }
 
-/** Echte Tabelle zum aktuellen Stand: Hinrunde = beendete Spiele der Spieltage 1–17, Rückrunde = alle beendeten Spiele. */
-export const realTable = (seasonMatches, typ) => leagueTable((seasonMatches ?? [])
-  .filter((m) => m.finished && (typ === 'rueck' || m.spieltag <= 17))
-  .map((m) => ({ home: m.home, away: m.away, h: m.h, g: m.g })));
+/**
+ * Echte Tabelle zum aktuellen Stand: Hinrunde = beendete Spiele der Spieltage 1–17, Rückrunde = alle beendeten Spiele.
+ * Mit live: true zählen laufende Spiele mit dem Zwischenstand mit (Live-Tabelle).
+ */
+export const realTable = (seasonMatches, typ, { live = false, now = Date.now() } = {}) => leagueTable((seasonMatches ?? [])
+  .filter((m) => (m.finished || (live && matchState(m, now) === 'live')) && (typ === 'rueck' || m.spieltag <= 17))
+  .map((m) => (m.finished ? { home: m.home, away: m.away, h: m.h, g: m.g } : { home: m.home, away: m.away, h: m.lh ?? 0, g: m.lg ?? 0 })));
