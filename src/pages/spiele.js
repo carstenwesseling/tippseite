@@ -61,7 +61,7 @@ export async function renderSpiele(app, session, roundId, name, day) {
   const group = (g) => `<div class="sp-dh"><a href="${link(name, g.day)}" title="Nur diesen Spieltag ansehen">Spieltag ${g.day}</a>
       <span>${g.live ? 'läuft, vorläufig · ' : ''}${showAll && g.sum > 0 && g.sum === dayMax[g.day] ? '★ Tagesbester · ' : ''}<b>${g.sum}</b> Pkt</span></div>
     <div class="sp-ms"><div class="sp-mh" aria-hidden="true"><span style="text-align:right">Heim</span><span>Erg.</span><span style="text-align:left">Gast</span><span>Tipp</span><span>Pkt</span></div>
-    ${g.rows.map((r) => `<div class="sp-m p${r.pts ?? 'x'}"><span class="h" title="${esc(r.homeFull)}">${team(r.home, r.homeFull)}${teamLogo(r.homeFull)}</span><span class="res" aria-label="Ergebnis">${r.res ? sc(r.res) : '–'}</span><span class="a" title="${esc(r.awayFull)}">${teamLogo(r.awayFull)}${team(r.away, r.awayFull)}</span>
+    ${g.rows.map((r) => `<div class="sp-m p${r.pts ?? 'x'}"><span class="h" title="${esc(r.homeFull)}">${team(r.home, r.homeFull)}${teamLogo(r.homeFull)}</span><span class="res${r.res?.live ? ' lv' : ''}" aria-label="${r.res?.live ? 'Zwischenstand, läuft' : 'Ergebnis'}">${r.res ? sc(r.res) : '–'}</span><span class="a" title="${esc(r.awayFull)}">${teamLogo(r.awayFull)}${team(r.away, r.awayFull)}</span>
       <span class="sp-tip" aria-label="Tipp">${sc(r.tip)}</span>${pt(r)}</div>`).join('')}</div>`;
 
   app.innerHTML = `<div class="sp">

@@ -542,3 +542,5 @@ img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .st-kick .games .pr .nm, .st-live .pr .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Bundesliga-Tabelle: laufendes Spiel hinter dem Namen */
 .bl-lv { color: var(--live); font: 600 12px/1 var(--text); white-space: nowrap; }
+/* Laufende Spiele: Zwischenstand überall rot, erst nach Abpfiff schwarz */
+.sp-m .res.lv, .st-live b { color: var(--live); }
