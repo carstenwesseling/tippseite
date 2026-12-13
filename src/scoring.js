@@ -50,7 +50,14 @@ export function buildTable(players, results, spieltage) {
     const total = Object.values(perDay).reduce((a, b) => a + b, 0);
     return { name: p.name, perDay, total, zwei, eins };
   });
-  rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'de'));
+  // Reihenfolge bei Gleichstand: wer nach dem Vortag vorn lag (Spieltag für Spieltag fortgeschrieben), zuerst alphabetisch
+  let pos = new Map([...rows].sort((a, b) => a.name.localeCompare(b.name, 'de')).map((r, i) => [r, i]));
+  const cum = new Map(rows.map((r) => [r, 0]));
+  for (const d of [...spieltage].sort((a, b) => a - b)) {
+    rows.forEach((r) => cum.set(r, cum.get(r) + (r.perDay[d] ?? 0)));
+    pos = new Map([...rows].sort((a, b) => cum.get(b) - cum.get(a) || pos.get(a) - pos.get(b)).map((r, i) => [r, i]));
+  }
+  rows.sort((a, b) => b.total - a.total || pos.get(a) - pos.get(b));
   // Rang mit Gleichständen (1,2,3,3,3,6 ...)
   rows.forEach((r, i) => {
     r.rank = i > 0 && rows[i - 1].total === r.total ? rows[i - 1].rank : i + 1;
