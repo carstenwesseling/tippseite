@@ -544,3 +544,9 @@ img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .bl-lv { color: var(--live); font: 600 12px/1 var(--text); white-space: nowrap; }
 /* Laufende Spiele: Zwischenstand überall rot, erst nach Abpfiff schwarz */
 .sp-m .res.lv, .st-live b { color: var(--live); }
+/* Startseite „Jetzt live“: Ergebnis in der Mitte wie bei den Spielkarten (Heim · Logo | Ergebnis | Logo · Gast) */
+.st-live .lm { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.st-live .lm .h, .st-live .lm .a { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.st-live .lm .h { justify-content: flex-end; }
+.st-live .lm .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-live .lm b { min-width: 44px; text-align: center; }
