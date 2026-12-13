@@ -27,7 +27,8 @@ export async function renderBundesliga(app, session, view) {
     app.innerHTML = `${head('')}<div class="msg">Die Daten von OpenLigaDB sind gerade nicht erreichbar.</div>`;
   } else if (view === 'spieltage') {
     const half = currentHalf(matches), days = playedDays(matches, half);
-    const byDay = days.map((d) => ({ d, ms: matches.filter((m) => m.spieltag === d).sort((a, b) => (a.kickoff ?? 0) - (b.kickoff ?? 0)) }));
+    // aktuellster Spieltag oben
+    const byDay = [...days].reverse().map((d) => ({ d, ms: matches.filter((m) => m.spieltag === d).sort((a, b) => (a.kickoff ?? 0) - (b.kickoff ?? 0)) }));
     await loadLogos(byDay.flatMap((g) => g.ms.flatMap((m) => [m.home, m.away])));
     const row = (m) => {
       const st = matchState(m), live = st === 'live';
