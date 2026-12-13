@@ -8,6 +8,9 @@ import { hasTips, spieleHref } from './spiele.js';
 
 /** Ergebnisse + Spieltage einer Halbserie aus API-Spielen ableiten (Fallback: Ergebnisse aus der Excel-Datei). */
 /** Von der Verwaltung festgelegter letzter gewerteter Spieltag (Halbserie vorzeitig beendet) oder null. */
+/** Von der Verwaltung aus der Wertung genommene Spiele (Spielschlüssel). */
+export const skippedOf = (round) => new Set(round?.skipped ?? []);
+
 export const endDayOf = (round) => (Number.isInteger(round?.endDay) && round.endDay > 0 ? round.endDay : null);
 
 /**
@@ -47,7 +50,8 @@ function resolveAll(round, apiMatches, { live = false, completeDaysOnly = false,
     return { source: 'Chronik (Punkte je Spieltag)', spieltage: round.spieltage ?? [], results: [], matches: [], complete: true, openKeys: [], doneDays: round.spieltage ?? [] };
   }
   const byKey = new Map((apiMatches ?? []).map((m) => [m.key, m]));
-  const inRound = round.order.map((o) => byKey.get(o.key)).filter(Boolean);
+  const skip = skippedOf(round); // aus der Wertung genommen: zählen nicht, die Halbserie wartet nicht auf sie
+  const inRound = round.order.map((o) => byKey.get(o.key)).filter((m) => m && !skip.has(m.key));
   if (inRound.length) {
     const out = {
       source: 'OpenLigaDB',
@@ -74,7 +78,7 @@ function resolveAll(round, apiMatches, { live = false, completeDaysOnly = false,
   return {
     source: 'Excel-Datei (Fallback, Spieltag = Block)',
     spieltage: blocks,
-    results: round.excelResults.map((r) => ({ key: r.key, spieltag: r.block, h: r.h, g: r.g })),
+    results: round.excelResults.filter((r) => !skippedOf(round).has(r.key)).map((r) => ({ key: r.key, spieltag: r.block, h: r.h, g: r.g })),
     matches: [],
     complete: true,
     openKeys: [],

@@ -141,6 +141,18 @@ export async function setRoundEnd(id, endDay, excluded = []) {
   });
 }
 
+/**
+ * Nur Admins: einzelne Spiele aus der Wertung nehmen (`keys` = Spielschlüssel). Sie bringen niemandem Punkte und die
+ * Halbserie wartet nicht auf sie. Die gespeicherte Tabelle wird verworfen und neu berechnet.
+ */
+export async function setRoundSkipped(id, keys) {
+  clearCache();
+  await updateDoc(doc(db, 'rounds', id), {
+    skipped: keys.length ? keys : deleteField(),
+    summary: deleteField(), summaryOpen: deleteField(),
+  });
+}
+
 async function writePlayers(roundId, players) {
   for (let i = 0; i < players.length; i += 400) {
     const batch = writeBatch(db);

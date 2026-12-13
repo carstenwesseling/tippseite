@@ -550,3 +550,9 @@ img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .st-live .lm .h { justify-content: flex-end; }
 .st-live .lm .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-live .lm b { min-width: 44px; text-align: center; }
+/* Aus der Wertung genommene Spiele: grau, Paarung rot durchgestrichen, „zählt nicht“ */
+.sp-m.sk .h .nm, .sp-m.sk .a .nm, .st-c.sk .tm .nm { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--live); text-decoration-thickness: 2px; }
+.sp-m.sk .res, .sp-m.sk .sp-tip, .st-c.sk .tm .sc { color: var(--muted); }
+.sp-m.sk img.tl, .st-c.sk img.tl { opacity: .45; }
+.sp-pt .sm { display: inline; } @media (min-width: 560px) { .sp-pt .sm { display: none; } }
+.st-c.sk { opacity: .75; } .st-c.sk .hd span:last-child { font-weight: 600; }

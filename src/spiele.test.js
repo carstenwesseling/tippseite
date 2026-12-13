@@ -27,3 +27,12 @@ describe('gamesByDay', () => {
     expect(d[0].rows[0].tip).toBeNull();
   });
 });
+
+describe('gamesByDay mit aus der Wertung genommenem Spiel', () => {
+  it('markiert es, zählt es nicht als offen und gibt keine Punkte', () => {
+    const d = gamesByDay({ ...round, skipped: ['koeln|union'] }, [], results, tips);
+    const row = d[0].rows.find((r) => r.key === 'koeln|union');
+    expect(row).toMatchObject({ skipped: true, pts: null });
+    expect(d[0]).toMatchObject({ sum: 3, open: 0 });
+  });
+});

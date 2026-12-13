@@ -1,6 +1,6 @@
 // Verwaltung, Reiter „Halbserien & Upload“: vorhandene Halbserien, Excel-/Chronik-Upload, PDF und Werkzeuge.
 import { parseChronik } from '../chronik.js';
-import { getRound, deleteRound, deleteAllData, listRounds, syncRoundIndex, getSeasonMatches, setRoundEnd, saveRoundSummary } from '../db.js';
+import { getRound, deleteRound, deleteAllData, listRounds, syncRoundIndex, getSeasonMatches, setRoundEnd, setRoundSkipped, saveRoundSummary } from '../db.js';
 import { roundCode, roundLabel, sameHalbserie, seasonShort } from '../halbserie.js';
 import { buildTable } from '../scoring.js';
 import { resolveResults } from './table.js';
@@ -19,7 +19,8 @@ import { chronikFlow } from './admin-chronik.js';
 const endControls = (r) => {
   if (r.endDay) return `<span class="muted">beendet nach Spieltag ${esc(r.endDay)}</span><button data-reopen="${esc(r.id)}">Wieder öffnen</button>`;
   if (r.kind === 'chronik' || (r.summary && !r.summaryOpen?.length)) return '';
-  return `<button data-end="${esc(r.id)}">Beenden …</button>`;
+  const n = r.skipped?.length ?? 0;
+  return `<button data-end="${esc(r.id)}">Beenden …</button><button data-skip="${esc(r.id)}">Spiele aus der Wertung nehmen …</button>${n ? `<span class="muted">${n} ${n === 1 ? 'Spiel zählt' : 'Spiele zählen'} nicht</span>` : ''}`;
 };
 
 export async function renderAdmin(app, session, flash = '') {
@@ -127,6 +128,34 @@ export async function renderAdmin(app, session, flash = '') {
       const s = await computeSummary({ ...meta, endDay: day }, { canWrite: true });
       if (s) await saveRoundSummary(meta.id, s.rows, s.openKeys);
       renderAdmin(app, session, `<div class="msg ok">${esc(roundLabel(meta))} ist nach Spieltag ${day} beendet. ${s ? 'Die Tabelle ist für die Bestenliste gespeichert.' : ''}</div>`);
+    }, endFail));
+  }, endFail)));
+  // Einzelne Spiele der letzten beiden Spieltage aus der Wertung nehmen (z. B. verlegte Spiele): zählen für niemanden
+  app.querySelectorAll('[data-skip]').forEach((b) => b.addEventListener('click', () => withBusy(b, async () => {
+    const meta = rounds.find((r) => r.id === b.dataset.skip);
+    const box = app.querySelector(`[data-endbox="${CSS.escape(meta.id)}"]`);
+    const [round, api] = await Promise.all([getRound(meta.id), getSeasonMatches(meta.jahr, { canWrite: true }).catch(() => null)]);
+    const byKey = new Map((api?.matches ?? []).map((m) => [m.key, m]));
+    const ms = round.order.map((o) => byKey.get(o.key)).filter(Boolean);
+    if (!ms.length) throw new Error('Die Spiele dieser Halbserie sind gerade nicht von OpenLigaDB abrufbar.');
+    const lastTwo = [...new Set(ms.map((m) => m.spieltag))].sort((x, y) => x - y).slice(-2);
+    const skipped = new Set(round.skipped ?? []);
+    const stateOf = (m) => (m.finished ? `${m.h}:${m.g}` : m.kickoff ? new Date(m.kickoff).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ohne Termin');
+    box.innerHTML = `<div class="card"><h4>${esc(roundLabel(meta))}: Spiele aus der Wertung nehmen</h4>
+      <p class="muted">Angehakte Spiele bringen niemandem Punkte, auch wenn sie später gespielt werden. Die Halbserie wartet nicht auf sie.
+        Für die Mitspieler stehen sie grau mit rot durchgestrichener Paarung und „zählt nicht“ da. Haken entfernen macht es rückgängig.</p>
+      ${lastTwo.map((d) => `<h5>Spieltag ${d}</h5>${ms.filter((m) => m.spieltag === d).sort((x, y) => (x.kickoff ?? Infinity) - (y.kickoff ?? Infinity)).map((m) => `
+        <div class="row"><label><input type="checkbox" data-sk="${esc(m.key)}"${skipped.has(m.key) ? ' checked' : ''}> ${esc(m.home)} – ${esc(m.away)} <span class="muted">(${esc(stateOf(m))})</span></label></div>`).join('')}`).join('')}
+      <div class="row"><button class="primary" data-skipgo>Speichern</button><button data-skipcancel>Abbrechen</button><span class="muted" role="status" data-skipmsg></span></div></div>`;
+    box.hidden = false;
+    box.querySelector('[data-skipcancel]').addEventListener('click', () => { box.hidden = true; box.innerHTML = ''; });
+    const go = box.querySelector('[data-skipgo]');
+    go.addEventListener('click', () => withBusy(go, async () => {
+      const shown = new Set([...box.querySelectorAll('[data-sk]')].map((c) => c.dataset.sk));
+      const keys = [...[...skipped].filter((k) => !shown.has(k)), ...[...box.querySelectorAll('[data-sk]:checked')].map((c) => c.dataset.sk)];
+      box.querySelector('[data-skipmsg]').textContent = 'Speichere …';
+      await setRoundSkipped(meta.id, keys);
+      renderAdmin(app, session, `<div class="msg ok">${esc(roundLabel(meta))}: ${keys.length ? `${keys.length} ${keys.length === 1 ? 'Spiel zählt' : 'Spiele zählen'} nicht.` : 'Alle Spiele zählen wieder.'}</div>`);
     }, endFail));
   }, endFail)));
   app.querySelectorAll('[data-reopen]').forEach((b) => b.addEventListener('click', async () => {
