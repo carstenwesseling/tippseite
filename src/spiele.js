@@ -13,6 +13,7 @@ export function gamesByDay(round, matches, results, tips) {
   const res = new Map(results.map((r) => [r.key, r]));
   const api = new Map((matches ?? []).map((m) => [m.key, m]));
   const days = new Map();
+  const skipped = new Set(round.skipped ?? []); // aus der Wertung genommen
   (round.order ?? []).forEach((o, i) => {
     const r = res.get(o.key), m = api.get(o.key);
     const day = r?.spieltag ?? m?.spieltag ?? o.block;
@@ -25,6 +26,7 @@ export function gamesByDay(round, matches, results, tips) {
       homeFull: officialName(m?.home ?? o.home ?? kh), awayFull: officialName(m?.away ?? o.away ?? ka),
       res: r ? { h: r.h, g: r.g, live: Boolean(r.live) } : null,
       tip, pts: r ? scoreMatch(tip, r) : null,
+      skipped: skipped.has(o.key),
     };
     days.set(day, [...(days.get(day) ?? []), row]);
   });
@@ -36,7 +38,7 @@ export function gamesByDay(round, matches, results, tips) {
       day, rows,
       sum: done.reduce((a, r) => a + r.pts, 0),
       z: done.filter((r) => r.pts === 2).length, e: done.filter((r) => r.pts === 1).length, n: done.filter((r) => r.pts === 0).length,
-      live: done.some((r) => r.res.live), open: rows.length - done.length,
+      live: done.some((r) => r.res.live), open: rows.filter((r) => !r.res && !r.skipped).length,
     };
   });
 }

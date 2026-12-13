@@ -69,3 +69,16 @@ describe('resolveResults mit endgültig beendeter Halbserie (endDay)', () => {
     expect(resolveResults({ kind: 'chronik', spieltage: [1, 2, 3], endDay: 2 }, null).spieltage).toEqual([1, 2]);
   });
 });
+
+describe('resolveResults mit aus der Wertung genommenen Spielen', () => {
+  it('abgewähltes Spiel zählt nicht und hält die Halbserie nicht auf', () => {
+    const r = resolveResults({ ...round, skipped: ['c|d'] }, base(m('c|d', 2, '2027-02-10T19:30:00Z', null)), { now: T('2026-12-08T12:00:00Z') });
+    expect(r.complete).toBe(true);
+    expect(r.openKeys).toEqual([]);
+    expect(r.matches.map((x) => x.key)).not.toContain('c|d');
+  });
+  it('abgewähltes, später gespieltes Spiel bringt keine Punkte', () => {
+    const r = resolveResults({ ...round, skipped: ['c|d'] }, base(m('c|d', 2, '2027-02-10T19:30:00Z', [3, 1])), { now: T('2027-02-11T12:00:00Z') });
+    expect(r.results.map((x) => x.key).sort()).toEqual(['a|b', 'e|f', 'g|h']);
+  });
+});

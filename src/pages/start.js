@@ -33,7 +33,7 @@ async function tipsFor(rounds, jahr, typ) {
   if (meta) {
     const round = await getRoundCached(meta);
     const list = round.players.filter((p) => hasTips(round, p)).map((p) => p.tips);
-    if (list.length) return { list };
+    if (list.length) return { list, skipped: new Set(round.skipped ?? []) };
   }
   const t = await getTipping().catch(() => null);
   if (t && t.jahr === jahr && t.typ === typ) {
@@ -102,12 +102,13 @@ export async function renderStart(app, session) {
 
   const card = (m) => {
     const live = matchesLive.has(m.key);
+    const sk = tips.skipped?.has(m.key); // aus der Wertung genommen
     const score = m.finished ? `${m.h}:${m.g}` : live ? `${m.lh ?? 0}:${m.lg ?? 0}` : '–:–';
     const d = tipDistribution(tips.list, m.key);
     const mx = Math.max(d.h, d.x, d.a);
     const col = (v) => `<div class="col${d.total && v === mx ? ' max' : ''}"><b>${pct(v, d.total)} %</b><i style="height:${Math.max(3, Math.round((d.total ? v / d.total : 0) * 64))}px"></i><span>${v}</span></div>`;
-    return `<article class="st-c${live ? ' live' : ''}">
-      <div class="hd"><span>${whenShort(m.kickoff)}</span>${live ? '<span class="lv"><span class="live-dot" aria-hidden="true"></span>läuft</span>' : m.finished ? '<span>beendet</span>' : ''}</div>
+    return `<article class="st-c${live ? ' live' : ''}${sk ? ' sk' : ''}">
+      <div class="hd"><span>${whenShort(m.kickoff)}</span>${sk ? '<span>zählt nicht</span>' : live ? '<span class="lv"><span class="live-dot" aria-hidden="true"></span>läuft</span>' : m.finished ? '<span>beendet</span>' : ''}</div>
       <div class="tm"><span class="h"><span class="nm">${team(m.home)}</span>${teamLogo(m.home)}</span><span class="sc num">${score}</span><span class="a">${teamLogo(m.away)}<span class="nm">${team(m.away)}</span></span></div>
       ${d.total ? `<div class="cols" role="img" aria-label="${d.h} Heimsieg, ${d.x} Remis, ${d.a} Auswärtssieg">${col(d.h)}${col(d.x)}${col(d.a)}</div>
         <div class="fav"><span>häufigster Tipp</span><span><b>${d.top.join(' / ')}</b> · ${d.top.length > 1 ? 'je ' : ''}${d.topN}×</span></div>` : ''}
