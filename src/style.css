@@ -556,3 +556,7 @@ img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .sp-m.sk img.tl, .st-c.sk img.tl { opacity: .45; }
 .sp-pt .sm { display: inline; } @media (min-width: 560px) { .sp-pt .sm { display: none; } }
 .st-c.sk { opacity: .75; } .st-c.sk .hd span:last-child { font-weight: 600; }
+/* Spielerseite „alle getippten Spieltage“: Sprung zum aktuellen Spieltag (unter der festen Kopfzeile) */
+.sp-dh { scroll-margin-top: calc(var(--bar-h, 49px) + env(safe-area-inset-top, 0px) + 10px); }
+.sp-dh .dn { font: 700 20px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; color: var(--muted); }
+.sp-dh.cur a { color: var(--pitch); }

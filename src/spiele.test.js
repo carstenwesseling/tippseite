@@ -36,3 +36,11 @@ describe('gamesByDay mit aus der Wertung genommenem Spiel', () => {
     expect(d[0]).toMatchObject({ sum: 3, open: 0 });
   });
 });
+
+describe('gamesByDay mit allen getippten Spieltagen', () => {
+  it('liefert auch noch nicht gespielte Spieltage, markiert als nicht gespielt', () => {
+    const d = gamesByDay(round, [], results, tips, { all: true });
+    expect(d.map((g) => [g.day, g.played])).toEqual([[1, true], [2, false]]);
+    expect(d[1]).toMatchObject({ sum: 0, open: 1 });
+  });
+});
