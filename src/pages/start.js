@@ -135,7 +135,7 @@ export async function renderStart(app, session) {
           <div class="games">${n ? n.matches.map((m) => `<span class="pr">${pair(m)}</span>`).join('') : '<span>Der nächste Spielplan steht noch nicht fest.</span>'}</div></div>
           <div class="stub" id="st-cd" role="timer" aria-live="off">${stub(n)}</div></section>
         ${live.length ? `<section class="st-live" aria-label="Laufende Spiele"><h3><span class="live-dot" aria-hidden="true"></span>Jetzt live</h3>
-          ${live.map((m) => `<div><span class="pr">${pair(m)}</span><b class="num">${m.lh ?? 0}:${m.lg ?? 0}</b></div>`).join('')}</section>` : ''}
+          ${live.map((m) => `<div class="lm"><span class="h"><span class="nm">${esc(shortName(m.home))}</span>${teamLogo(m.home)}</span><b class="num">${m.lh ?? 0}:${m.lg ?? 0}</b><span class="a">${teamLogo(m.away)}<span class="nm">${esc(shortName(m.away))}</span></span></div>`).join('')}</section>` : ''}
       </div>
       ${banner()}
       ${day === null ? '' : `<div class="st-h"><h2>${day}. Spieltag – Tipps</h2>${tips.list.length ? `<span>${tips.list.length} Tipper</span>` : ''}</div>
