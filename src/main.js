@@ -1,7 +1,14 @@
+// Schriften lokal (vom eigenen Hosting statt von Google Fonts): keine IP-Adresse an Google
+import '@fontsource/barlow/400.css';
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
 import { configured, login, loginDelegate, logout, onUser } from './firebase.js';
 import { getAdminInfo, getDelegate, getTipping } from './db.js';
 import { esc, $, enableSort } from './util.js';
 import { renderHome } from './pages/home.js';
+import { renderImpressum } from './pages/impressum.js';
 import { renderStart } from './pages/start.js';
 import { renderGetippt } from './pages/getippt.js';
 import { renderBundesliga } from './pages/bundesliga.js';
@@ -82,6 +89,7 @@ async function route() {
     else if (page === 'getippt' && id && id2) await renderGetippt(app, session, decodeURIComponent(id), decodeURIComponent(id2));
     else if (page === 'tabelle') await renderHome(app, session);
     else if (page === 'bundesliga') await renderBundesliga(app, session, id);
+    else if (page === 'impressum') await renderImpressum(app, session);
     else await renderStart(app, session);
     if (seq === routeSeq) enableSort(app);
     try { sessionStorage.removeItem('reload-after-deploy'); } catch { /* optional */ }

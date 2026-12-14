@@ -513,6 +513,18 @@ export async function tippingRoundPlayers(t) {
   return r ? (await getRound(r.id)).players : [];
 }
 
+// ---- Impressum ----
+// settings/impressum: { name, anschrift, email } öffentlich lesbar, schreiben nur Admins. Steht nicht im Quelltext,
+// damit die Anschrift nicht im (öffentlichen) Repository landet.
+const IMPRESSUM = () => doc(db, 'settings', 'impressum');
+export async function getImpressum() {
+  const s = await getDoc(IMPRESSUM());
+  return s.exists() ? s.data() : null;
+}
+export async function saveImpressum({ name, anschrift, email }) {
+  await setDoc(IMPRESSUM(), { name: name.trim(), anschrift: anschrift.trim(), email: email.trim(), updatedAt: Date.now() });
+}
+
 // ---- Nächste Tippfete ----
 // settings/tippfete: { datum: 'YYYY-MM-DD', uhrzeit: 'HH:MM', ort: Freitext } öffentlich lesbar, schreiben nur Admins.
 const TIPPFETE = () => doc(db, 'settings', 'tippfete');

@@ -567,3 +567,10 @@ img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .rlist[open] > summary::before { transform: rotate(90deg); }
 .rlist > summary h3 { margin: 0; } .rlist[open] > summary { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .rlist > summary::before { transition: none; } }
+/* Impressum & Datenschutz */
+.legal { max-width: 760px; margin: 0 auto; line-height: 1.55; }
+.legal h2 { margin: 26px 0 6px; } .legal h3 { margin: 18px 0 4px; font-size: 16px; }
+.legal ul { padding-left: 1.2em; } .legal li { margin-bottom: 6px; }
+.legal textarea { font: inherit; }
+.foot { text-align: center; padding: 28px 16px calc(28px + env(safe-area-inset-bottom, 0px)); font-size: 13px; }
+.foot a { color: var(--muted); } .foot a:hover { color: var(--ink); }
