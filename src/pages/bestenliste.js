@@ -63,9 +63,9 @@ export async function renderBestenliste(app, session) {
   let maxDays = [];
   const byName = (a, b) => a.name.localeCompare(b.name, 'de');
   const num = { schnitt: (r) => r.schnitt, total: (r) => r.total, teilnahmen: (r) => r.teilnahmen, p1: (r) => r.p1, p2: (r) => r.p2, p3: (r) => r.p3 };
-  // Rang nach dem gewählten Kriterium (beste = 1, Gleichstand = gleicher Rang); Gleichstände nach Schnitt, Punkten, Name.
+  // Rang nach dem gewählten Kriterium (beste = 1, Gleichstand = gleicher Rang); Gleichstände alphabetisch.
   const rank = (key) => {
-    const sorted = [...all].sort((a, b) => num[key](b) - num[key](a) || b.schnitt - a.schnitt || b.total - a.total || byName(a, b));
+    const sorted = [...all].sort((a, b) => num[key](b) - num[key](a) || byName(a, b));
     sorted.forEach((r, i) => { r.rank = i > 0 && num[key](sorted[i - 1]) === num[key](r) ? sorted[i - 1].rank : i + 1; });
     return sorted;
   };
@@ -87,8 +87,8 @@ export async function renderBestenliste(app, session) {
     const von = years.includes(range.von) ? range.von : years[0];
     const bis = years.includes(range.bis) ? range.bis : years[years.length - 1];
     const minT = Math.min(MAXMIN, Math.max(1, Math.ceil(nRounds / 2)));
-    const byPts = [...all].sort((a, b) => b.total - a.total || b.schnitt - a.schnitt || byName(a, b)).slice(0, topN);
-    const bySchnitt = all.filter((r) => r.teilnahmen >= minT).sort((a, b) => b.schnitt - a.schnitt || b.total - a.total || byName(a, b)).slice(0, topN);
+    const byPts = [...all].sort((a, b) => b.total - a.total || byName(a, b)).slice(0, topN);
+    const bySchnitt = all.filter((r) => r.teilnahmen >= minT).sort((a, b) => b.schnitt - a.schnitt || byName(a, b)).slice(0, topN);
     const rankBy = (list, key) => { list.forEach((r, i) => { r.rang = i > 0 && list[i - 1][key] === r[key] ? list[i - 1].rang : i + 1; }); return list; }; // Gleichstand = gleicher Platz
     const byDay = rankBy([...bestDays].sort((a, b) => b.punkte - a.punkte || byName(a, b) || b.halbserie.localeCompare(a.halbserie) || a.spieltag - b.spieltag).slice(0, topN), 'punkte');
     const byMax = rankBy([...maxDays].sort((a, b) => b.anzahl - a.anzahl || byName(a, b)).slice(0, topN), 'anzahl');
