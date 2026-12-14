@@ -23,6 +23,10 @@ const endControls = (r) => {
   return `<button data-end="${esc(r.id)}">Beenden …</button><button data-skip="${esc(r.id)}">Spiele aus der Wertung nehmen …</button>${n ? `<span class="muted">${n} ${n === 1 ? 'Spiel zählt' : 'Spiele zählen'} nicht</span>` : ''}`;
 };
 
+/** Abgeschlossen (beendet, Chronik oder fertige Tabelle ohne offene Spiele): kann nicht gelöscht werden. */
+const isClosed = (r) => Boolean(r.endDay) || r.kind === 'chronik' || Boolean(r.summary && !r.summaryOpen?.length);
+let listOpen = false; // Aufklappliste „Vorhandene Halbserien“ bleibt nach Aktionen offen
+
 export async function renderAdmin(app, session, flash = '') {
   if (!adminGate(app, session)) return;
   const rounds = await listRounds({ fresh: true });
@@ -47,9 +51,10 @@ export async function renderAdmin(app, session, flash = '') {
       <div id="detect"></div>
       <div id="preview"></div>
     </div>
-    <div class="card"><h3>Vorhandene Halbserien</h3>
+    <div class="card"><details class="rlist" id="rlist"${listOpen ? ' open' : ''}><summary><h3>Vorhandene Halbserien <span class="muted">(${rounds.length})</span></h3></summary>
       ${rounds.map((r) => `<div class="row${r.liga === 2 ? ' liga2' : ''}"><a href="#/runde/${esc(r.id)}">${esc(roundLabel(r))} · ${r.playerCount} Mitspieler</a>
-        ${endControls(r)}<button data-del="${esc(r.id)}">Löschen</button></div><div class="endbox" data-endbox="${esc(r.id)}" hidden></div>`).join('') || '<span class="muted">Keine</span>'}
+        ${endControls(r)}${isClosed(r) ? '<span class="muted" title="Abgeschlossene Halbserien können nicht gelöscht werden.">abgeschlossen</span>' : `<button data-del="${esc(r.id)}">Löschen</button>`}</div><div class="endbox" data-endbox="${esc(r.id)}" hidden></div>`).join('') || '<span class="muted">Keine</span>'}
+      </details>
       <div class="row"><button id="refresh">Ergebnisse von OpenLigaDB jetzt aktualisieren</button><span id="refmsg" class="muted" role="status"></span></div>
       <div class="row"><button id="summ" title="Speichert die Tabellen abgeschlossener Halbserien, damit die Bestenliste schnell lädt.">Tabellen für die Bestenliste berechnen</button><span id="summmsg" class="muted" role="status"></span></div>
       <div class="row"><button id="logos" title="Holt die Logos aller Vereine der 1.–3. Liga (aktuelle Saison) neu. Fehlende werden beim Öffnen der Verwaltung automatisch nachgeladen.">Vereinslogos aktualisieren</button><span id="logomsg" class="muted" role="status"></span></div>
@@ -167,8 +172,10 @@ export async function renderAdmin(app, session, flash = '') {
     }, endFail);
   }));
 
+  $('#rlist').addEventListener('toggle', (e) => { listOpen = e.currentTarget.open; });
   app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const meta = rounds.find((r) => r.id === b.dataset.del);
+    if (!meta || isClosed(meta)) return; // abgeschlossene Halbserien werden nicht gelöscht
     if (!(await confirmDialog(`${roundLabel(meta)} mit allen Mitspielern wirklich löschen?`, { ok: 'Löschen', danger: true }))) return;
     withBusy(b, async () => { await deleteRound(b.dataset.del); renderAdmin(app, session); },
       (e) => renderAdmin(app, session, `<div class="msg err" role="alert">Löschen fehlgeschlagen: ${esc(e.message)}</div>`));

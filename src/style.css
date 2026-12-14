@@ -560,3 +560,10 @@ img.tl { flex: none; width: 18px; height: 18px; object-fit: contain; }
 .sp-dh { scroll-margin-top: calc(var(--bar-h, 49px) + env(safe-area-inset-top, 0px) + 10px); }
 .sp-dh .dn { font: 700 20px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; color: var(--muted); }
 .sp-dh.cur a { color: var(--pitch); }
+/* Verwaltung: „Vorhandene Halbserien“ als Aufklappliste */
+.rlist > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.rlist > summary::-webkit-details-marker { display: none; }
+.rlist > summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
+.rlist[open] > summary::before { transform: rotate(90deg); }
+.rlist > summary h3 { margin: 0; } .rlist[open] > summary { margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .rlist > summary::before { transition: none; } }
