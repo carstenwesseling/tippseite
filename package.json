@@ -11,6 +11,8 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-tippseite \"vitest run --config vitest.rules.config.js\""
   },
   "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "exceljs": "^4.4.0",
     "firebase": "^13.4.0",
     "jspdf": "^4.2.1",
