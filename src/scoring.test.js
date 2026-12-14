@@ -31,7 +31,7 @@ describe('buildTable', () => {
     expect(t[2].rank).toBe(2);
   });
 
-  it('Gleichstand: vorn steht, wer nach dem Vortag vorn lag, sonst alphabetisch', () => {
+  it('Gleichstand: alphabetisch', () => {
     const results = [
       { key: 'a|b', spieltag: 1, h: 1, g: 0 },
       { key: 'c|d', spieltag: 2, h: 2, g: 2 },
@@ -43,7 +43,7 @@ describe('buildTable', () => {
       { name: 'Carl', tips: {} },
     ];
     const t = buildTable(players, results, [1, 2]);
-    expect(t.map((r) => r.name)).toEqual(['Zoe', 'Anna', 'Bert', 'Carl']);
+    expect(t.map((r) => r.name)).toEqual(['Anna', 'Zoe', 'Bert', 'Carl']);
     expect(t[0].rank).toBe(1);
     expect(t[1].rank).toBe(1);
   });

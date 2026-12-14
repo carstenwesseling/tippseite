@@ -184,11 +184,11 @@ export async function renderTable(app, session, id) {
   const hue = new Map([...table].sort((x, y) => x.name.localeCompare(y.name, 'de')).map((r, i) => [r.name, Math.round(i * 137.5) % 360]));
   const col = (name) => (isMe(session, name) ? 'var(--pitch)' : `hsl(${hue.get(name)} 60% var(--l))`);
   const cum = table.map((r) => { let sum = 0; return shown.map((d) => (sum += r.perDay[d] ?? 0)); });
-  const ur = table.map(() => []); // eindeutiger Platz fürs Diagramm (Gleichstand: wer am Vortag vorn lag, dann alphabetisch)
+  const ur = table.map(() => []); // eindeutiger Platz fürs Diagramm (Gleichstand: alphabetisch)
   const cr = table.map(() => []); // Platz mit Gleichständen für die Rangliste
   shown.forEach((_, k) => {
     table.map((_r, i) => i)
-      .sort((a, b) => cum[b][k] - cum[a][k] || (k ? ur[a][k - 1] - ur[b][k - 1] : 0) || table[a].name.localeCompare(table[b].name, 'de'))
+      .sort((a, b) => cum[b][k] - cum[a][k] || table[a].name.localeCompare(table[b].name, 'de'))
       .forEach((i, pos) => { ur[i][k] = pos + 1; });
     table.forEach((_r, i) => { cr[i][k] = 1 + cum.filter((c) => c[k] > cum[i][k]).length; });
   });
