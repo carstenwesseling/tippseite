@@ -26,23 +26,25 @@ const isTipRound = (r) => r.kind !== 'chronik' && !r.liga;
 /**
  * Tipps aller Mitspieler für eine Halbserie: aus der gespeicherten Halbserie, sonst aus der Tipprunde – dort erst ab dem
  * ersten Anstoß (vorher werden Tipps noch abgegeben und sollen nicht verraten werden).
- * @returns {Promise<{list:Array<object>, hidden?:boolean}>}
+ * players: Name und Tipps je Mitspieler (für die Liste beim Darüberfahren); round: die gespeicherte Halbserie, falls vorhanden.
+ * @returns {Promise<{list:Array<object>, players:Array<{name:string,tips:object}>, round?:object, hidden?:boolean, skipped?:Set}>}
  */
 async function tipsFor(rounds, jahr, typ) {
   const meta = rounds.find((r) => isTipRound(r) && r.jahr === jahr && r.typ === typ);
   if (meta) {
     const round = await getRoundCached(meta);
-    const list = round.players.filter((p) => hasTips(round, p)).map((p) => p.tips);
-    if (list.length) return { list, skipped: new Set(round.skipped ?? []) };
+    const players = round.players.filter((p) => hasTips(round, p)).map((p) => ({ name: p.name, tips: p.tips }));
+    if (players.length) return { list: players.map((p) => p.tips), players, round, skipped: new Set(round.skipped ?? []) };
   }
   const t = await getTipping().catch(() => null);
   if (t && t.jahr === jahr && t.typ === typ) {
-    if (!(Number.isFinite(t.firstStart) && Date.now() >= t.firstStart)) return { list: [], hidden: true };
+    if (!(Number.isFinite(t.firstStart) && Date.now() >= t.firstStart)) return { list: [], players: [], hidden: true };
     const tippers = await listTippers({ onlyActive: true });
     const docs = await Promise.all(tippers.map((m) => getTips(m.id).catch(() => null)));
-    return { list: docs.filter(Boolean).map((d) => d.tips ?? {}) };
+    const players = tippers.map((m, i) => (docs[i] ? { name: m.name, tips: docs[i].tips ?? {} } : null)).filter(Boolean);
+    return { list: players.map((p) => p.tips), players };
   }
-  return { list: [] };
+  return { list: [], players: [] };
 }
 
 /** Bestes Ergebnis am letzten abgeschlossenen Spieltag der neuesten Halbserie(n) mit Tipps. */
@@ -75,7 +77,7 @@ export async function renderStart(app, session) {
   const day = focusSpieltag(matches);
   await loadLogos(matches.flatMap((m) => [m.home, m.away])); // Vereinslogos (nur 18 Vereine): Karten, nächster Anstoß, live
   const [tips, winners] = await Promise.all([
-    day === null ? { list: [] } : tipsFor(rounds, jahr, typOf(day)),
+    day === null ? { list: [], players: [] } : tipsFor(rounds, jahr, typOf(day)),
     lastWinners(rounds, matchesOf),
   ]);
   const tableRound = rounds.find((r) => isTipRound(r) && r.jahr === jahr && day !== null && r.typ === typOf(day)) ?? rounds.find(isTipRound);
@@ -100,6 +102,24 @@ export async function renderStart(app, session) {
           bestes Ergebnis am ${w.day}. Spieltag: <b>${w.names.map(nameHtml).join(', ')}</b></section>`;
   };
 
+  // Mitspieler in der Reihenfolge ihrer aktuellen Tippplatzierung (laufende Spiele mit Zwischenstand; ohne gespeicherte
+  // Halbserie alphabetisch). Wird bei jedem Neuzeichnen neu berechnet, damit sie live mitwandert.
+  const ranking = () => {
+    if (!tips.round) return { order: [...tips.players].sort((a, b) => a.name.localeCompare(b.name, 'de')), rank: new Map() };
+    const { spieltage, results } = resolveResults(tips.round, matches, { live: true });
+    const table = buildTable(tips.round.players.filter((p) => tips.players.some((x) => x.name === p.name)), results, spieltage);
+    const pos = new Map(table.map((r, i) => [r.name, i]));
+    return { order: [...tips.players].sort((a, b) => (pos.get(a.name) ?? 1e9) - (pos.get(b.name) ?? 1e9)), rank: new Map(table.map((r) => [r.name, r.rank])) };
+  };
+  let rk = { order: [], rank: new Map() };
+  const tend = (t) => Math.sign(t.h - t.g);
+  // Liste beim Darüberfahren bzw. Antippen: Platz, Name, Tipp; Treffer (exakt / Tendenz) beim aktuellen Stand markiert
+  const tipList = (m, res) => `<div class="st-tips" role="tooltip"><div class="st-tips-h">Tipps nach Platzierung</div><ol>${rk.order.map((p) => {
+    const t = p.tips?.[m.key], ok = t && Number.isInteger(t.h) && Number.isInteger(t.g);
+    const cls = !ok || !res ? '' : t.h === res.h && t.g === res.g ? ' p2' : tend(t) === tend(res) ? ' p1' : ' p0';
+    return `<li class="${cls.trim()}"><span class="r">${rk.rank.get(p.name) ?? ''}${rk.rank.has(p.name) ? '.' : ''}</span><span class="n">${esc(p.name)}</span><b class="num">${ok ? `${t.h}:${t.g}` : '–'}</b></li>`;
+  }).join('')}</ol></div>`;
+
   const card = (m) => {
     const live = matchesLive.has(m.key);
     const sk = tips.skipped?.has(m.key); // aus der Wertung genommen
@@ -110,8 +130,9 @@ export async function renderStart(app, session) {
     return `<article class="st-c${live ? ' live' : ''}${sk ? ' sk' : ''}">
       <div class="hd"><span>${whenShort(m.kickoff)}</span>${sk ? '<span>zählt nicht</span>' : live ? '<span class="lv"><span class="live-dot" aria-hidden="true"></span>läuft</span>' : m.finished ? '<span>beendet</span>' : ''}</div>
       <div class="tm"><span class="h"><span class="nm">${team(m.home)}</span>${teamLogo(m.home)}</span><span class="sc num">${score}</span><span class="a">${teamLogo(m.away)}<span class="nm">${team(m.away)}</span></span></div>
-      ${d.total ? `<div class="cols" role="img" aria-label="${d.h} Heimsieg, ${d.x} Remis, ${d.a} Auswärtssieg">${col(d.h)}${col(d.x)}${col(d.a)}</div>
-        <div class="fav"><span>häufigster Tipp</span><span><b>${d.top.join(' / ')}</b> · ${d.top.length > 1 ? 'je ' : ''}${d.topN}×</span></div>` : ''}
+      ${d.total ? `<div class="st-dist" tabindex="0" data-k="${esc(m.key)}" aria-label="Tippverteilung, zeigt die Tipps aller Mitspieler"><div class="cols" role="img" aria-label="${d.h} Heimsieg, ${d.x} Remis, ${d.a} Auswärtssieg">${col(d.h)}${col(d.x)}${col(d.a)}</div>
+        <div class="fav"><span>häufigster Tipp</span><span><b>${d.top.join(' / ')}</b> · ${d.top.length > 1 ? 'je ' : ''}${d.topN}×</span></div>
+        ${rk.order.length ? tipList(m, m.finished ? { h: m.h, g: m.g } : live ? { h: m.lh ?? 0, g: m.lg ?? 0 } : null) : ''}</div>` : ''}
     </article>`;
   };
 
@@ -123,6 +144,7 @@ export async function renderStart(app, session) {
     const now = Date.now();
     const n = nextKickoff(matches, now), live = liveMatches(matches, now);
     matchesLive = new Set(live.map((m) => m.key));
+    rk = ranking();
     shownAt = n?.at ?? null;
     const dayMatches = day === null ? [] : matches.filter((m) => m.spieltag === day).sort((a, b) => a.kickoff - b.kickoff);
     const note = tips.hidden ? 'Die Tipps für diese Halbserie werden gerade abgegeben. Die Verteilung erscheint mit dem ersten Anstoß.'
