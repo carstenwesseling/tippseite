@@ -17,7 +17,9 @@ describe('Countdown-Ziel', () => {
     expect(nextKickoff(day, T('2026-12-14T00:00:00Z'))).toBeNull();
   });
   it('laufende Spiele und Restzeit', () => {
-    expect(liveMatches(day, T('2026-12-12T15:00:00Z')).map((x) => x.key)).toEqual(['f', 's1', 's2']); // Freitagsspiel ohne Endstand zählt als laufend
+    // Freitagsspiel ohne bestätigten Endstand ist am Samstag vorbei, nicht mehr live (OpenLigaDB bestätigt teils Stunden später)
+    expect(liveMatches(day, T('2026-12-12T15:00:00Z')).map((x) => x.key)).toEqual(['s1', 's2']);
+    expect(liveMatches(day, T('2026-12-11T21:00:00Z')).map((x) => x.key)).toEqual(['f']);
     expect(liveMatches([{ ...day[0], finished: true }], T('2026-12-12T15:00:00Z'))).toEqual([]);
     expect(countdownParts(((26 * 60 + 3) * 60 + 7) * 1000)).toEqual({ d: 1, h: 2, m: 3, s: 7 });
     expect(countdownParts(-5)).toEqual({ d: 0, h: 0, m: 0, s: 0 });

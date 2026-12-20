@@ -58,13 +58,26 @@ function liveScore(m) {
   return { lh: last?.scoreTeam1 ?? 0, lg: last?.scoreTeam2 ?? 0 };
 }
 
+/** Längstens so lange nach dem Anstoß gilt ein Spiel als laufend (90 Min. + Pause + Nachspielzeit + Puffer). */
+export const LIVE_MAX_MS = 150 * 60 * 1000;
+
 /**
- * Zustand eines Spiels zum Zeitpunkt `now`: 'done' (Endstand steht), 'live' (Anstoß war, noch nicht beendet),
- * sonst 'pending'.
+ * Zustand eines Spiels zum Zeitpunkt `now`: 'done' (Endstand steht), 'live' (Anstoß war, höchstens 2,5 Std. her),
+ * 'over' (Anstoß länger her, OpenLigaDB hat den Endstand aber noch nicht bestätigt – das kommt teils Stunden später),
+ * sonst 'pending'. Ein 'over'-Spiel ist praktisch vorbei: Es wird nicht mehr als live gezeigt, zählt aber vorläufig
+ * mit dem letzten Stand, bis der Endstand da ist.
  */
 export function matchState(m, now = Date.now()) {
   if (m.finished) return 'done';
-  return m.kickoff != null && m.kickoff <= now ? 'live' : 'pending';
+  if (m.kickoff == null || m.kickoff > now) return 'pending';
+  return now - m.kickoff <= LIVE_MAX_MS ? 'live' : 'over';
+}
+
+/** Angezeigter Stand: Endstand, bei laufenden bzw. noch nicht bestätigten Spielen der letzte Stand, sonst null. */
+export function shownScore(m, now = Date.now()) {
+  const st = matchState(m, now);
+  if (st === 'done') return { h: m.h, g: m.g };
+  return st === 'pending' ? null : { h: m.lh ?? 0, g: m.lg ?? 0 };
 }
 
 const NACHHOL_MS = 4 * 24 * 3600 * 1000;
