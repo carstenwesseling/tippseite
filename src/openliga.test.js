@@ -11,6 +11,11 @@ describe('Spieltag-Zustand', () => {
     expect(matchState(m(1, -1), NOW)).toBe('live');
     expect(matchState(m(1, 2), NOW)).toBe('pending');
   });
+  it('länger als 2,5 Std. nach Anstoß ohne bestätigten Endstand: vorbei (over), nicht mehr live', () => {
+    expect(matchState(m(1, -2.4), NOW)).toBe('live');
+    expect(matchState(m(1, -2.6), NOW)).toBe('over');
+    expect(matchState(m(1, -19), NOW)).toBe('over');
+  });
   it('Spieltag läuft, bis das letzte Spiel beendet ist', () => {
     const day = [m(12, -30, true), m(12, -2, true), m(12, -1), m(12, 20)]; // ein Spiel läuft, eins steht noch aus
     expect(currentSpieltag(day, NOW)).toBe(12);

@@ -59,7 +59,9 @@ function resolveAll(round, apiMatches, { live = false, completeDaysOnly = false,
       // live: laufende Spiele zählen mit ihrem Zwischenstand (vorläufig), beendete mit dem Endstand
       results: inRound.flatMap((m) => {
         if (m.finished) return [{ key: m.key, spieltag: m.spieltag, h: m.h, g: m.g }];
-        if (live && matchState(m) === 'live') return [{ key: m.key, spieltag: m.spieltag, h: m.lh ?? 0, g: m.lg ?? 0, live: true }];
+        // vorbei, aber Endstand von OpenLigaDB noch nicht bestätigt ('over'): zählt vorläufig, wird aber nicht mehr als live gezeigt
+        const st = live ? matchState(m) : 'pending';
+        if (st === 'live' || st === 'over') return [{ key: m.key, spieltag: m.spieltag, h: m.lh ?? 0, g: m.lg ?? 0, live: st === 'live' }];
         return [];
       }),
       matches: inRound,

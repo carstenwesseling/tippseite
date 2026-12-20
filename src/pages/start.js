@@ -2,7 +2,7 @@
 // Spieltags und die Tippverteilung (Heimsieg / Remis / Auswärtssieg, häufigster Tipp) für den laufenden bzw. nächsten Spieltag.
 import { getSeasonMatches, listRoundIndex, getTipping, listTippers, getTips } from '../db.js';
 import { getRoundCached } from '../overview.js';
-import { needsPolling, fetchLastChange, fetchSpieltag, mergeSpieltag } from '../openliga.js';
+import { needsPolling, fetchLastChange, fetchSpieltag, mergeSpieltag, matchState, shownScore } from '../openliga.js';
 import { nextKickoff, liveMatches, focusSpieltag, tipDistribution, dayWinners, countdownParts } from '../startseite.js';
 import { resolveResults } from './table.js';
 import { hasTips } from './spiele.js';
@@ -123,16 +123,17 @@ export async function renderStart(app, session) {
   const card = (m) => {
     const live = matchesLive.has(m.key);
     const sk = tips.skipped?.has(m.key); // aus der Wertung genommen
-    const score = m.finished ? `${m.h}:${m.g}` : live ? `${m.lh ?? 0}:${m.lg ?? 0}` : '–:–';
+    const shown = shownScore(m), over = matchState(m) === 'over'; // over: vorbei, Endstand noch nicht bestätigt
+    const score = shown ? `${shown.h}:${shown.g}` : '–:–';
     const d = tipDistribution(tips.list, m.key);
     const mx = Math.max(d.h, d.x, d.a);
     const col = (v) => `<div class="col${d.total && v === mx ? ' max' : ''}"><b>${pct(v, d.total)} %</b><i style="height:${Math.max(3, Math.round((d.total ? v / d.total : 0) * 64))}px"></i><span>${v}</span></div>`;
     return `<article class="st-c${live ? ' live' : ''}${sk ? ' sk' : ''}">
-      <div class="hd"><span>${whenShort(m.kickoff)}</span>${sk ? '<span>zählt nicht</span>' : live ? '<span class="lv"><span class="live-dot" aria-hidden="true"></span>läuft</span>' : m.finished ? '<span>beendet</span>' : ''}</div>
+      <div class="hd"><span>${whenShort(m.kickoff)}</span>${sk ? '<span>zählt nicht</span>' : live ? '<span class="lv"><span class="live-dot" aria-hidden="true"></span>läuft</span>' : m.finished || over ? '<span>beendet</span>' : ''}</div>
       <div class="tm"><span class="h"><span class="nm">${team(m.home)}</span>${teamLogo(m.home)}</span><span class="sc num">${score}</span><span class="a">${teamLogo(m.away)}<span class="nm">${team(m.away)}</span></span></div>
       ${d.total ? `<div class="st-dist" tabindex="0" data-k="${esc(m.key)}" aria-label="Tippverteilung, zeigt die Tipps aller Mitspieler"><div class="cols" role="img" aria-label="${d.h} Heimsieg, ${d.x} Remis, ${d.a} Auswärtssieg">${col(d.h)}${col(d.x)}${col(d.a)}</div>
         <div class="fav"><span>häufigster Tipp</span><span><b>${d.top.join(' / ')}</b> · ${d.top.length > 1 ? 'je ' : ''}${d.topN}×</span></div>
-        ${rk.order.length ? tipList(m, m.finished ? { h: m.h, g: m.g } : live ? { h: m.lh ?? 0, g: m.lg ?? 0 } : null) : ''}</div>` : ''}
+        ${rk.order.length ? tipList(m, shown) : ''}</div>` : ''}
     </article>`;
   };
 

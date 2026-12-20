@@ -61,5 +61,5 @@ export function tippedGames(round, seasonMatches, tips) {
  * Mit live: true zählen laufende Spiele mit dem Zwischenstand mit (Live-Tabelle).
  */
 export const realTable = (seasonMatches, typ, { live = false, now = Date.now() } = {}) => leagueTable((seasonMatches ?? [])
-  .filter((m) => (m.finished || (live && matchState(m, now) === 'live')) && (typ === 'rueck' || m.spieltag <= 17))
+  .filter((m) => (m.finished || (live && ['live', 'over'].includes(matchState(m, now)))) && (typ === 'rueck' || m.spieltag <= 17))
   .map((m) => (m.finished ? { home: m.home, away: m.away, h: m.h, g: m.g } : { home: m.home, away: m.away, h: m.lh ?? 0, g: m.lg ?? 0 })));

@@ -3,7 +3,7 @@
 import { getSeasonMatches } from '../db.js';
 import { realTable } from '../ligatabelle.js';
 import { currentHalf, playedDays, formOf } from '../bundesliga.js';
-import { matchState, needsPolling, liveSpieltage, fetchLastChange, fetchSpieltag, mergeSpieltag } from '../openliga.js';
+import { matchState, shownScore, needsPolling, liveSpieltage, fetchLastChange, fetchSpieltag, mergeSpieltag } from '../openliga.js';
 import { loadLogos, teamLogo } from '../logos.js';
 import { shortName, officialName, teamKey } from '../teams.js';
 import { esc, currentSeasonYear, focusKey, restoreFocus, enableSort } from '../util.js';
@@ -37,7 +37,7 @@ export async function renderBundesliga(app, session, view) {
       const byDay = [...days].reverse().map((d) => ({ d, ms: matches.filter((m) => m.spieltag === d).sort((a, b) => (a.kickoff ?? 0) - (b.kickoff ?? 0)) }));
       const row = (m) => {
         const st = matchState(m), live = st === 'live';
-        const res = m.finished ? `${m.h}:${m.g}` : live ? `${m.lh ?? 0}:${m.lg ?? 0}` : '–:–';
+        const s = shownScore(m), res = s ? `${s.h}:${s.g}` : '–:–'; // 'over': vorbei, letzter Stand schwarz
         return `<div class="sp-m bl-m${live ? ' live' : ''}${st === 'pending' ? ' px' : ''}" title="${esc(time(m.kickoff))}">
           <span class="h">${nm(m.home)}${teamLogo(m.home)}</span><span class="res"${live ? ' aria-label="läuft"' : ''}>${res}</span><span class="a">${teamLogo(m.away)}${nm(m.away)}</span></div>`;
       };
